@@ -2,6 +2,8 @@
 
 The weights are $w_k=p(k)+2$ for $k>0$. A representation uses distinct weights with no member dividing another. The first result below is an exact finite computation. The second uses a published modular-form theorem and a separate finite computation. The universal exact-sum and perfect-power claims remain open. [Project statement](https://lefttosolve.com/p/oeis-a000041)
 
+A further paper argument bounds the number of pairs with any fixed ratio $q>1$ by $O_q(1+\log\log(3N))$ through lower index $N$, with an extension to polynomially small errors in the ratio. A computation isolates 821 weights in the family below that can be translated by arbitrary subsets of a congruence progression in all but sparsely many fixed-ratio size windows. [Fixed quotients and consecutive sums](fixed-quotients.md)
+
 ## An exact interval after five adversarial deletions
 
 There is an explicit antichain of 824 weights, all with indices at most 1458, with the following property. Delete any five entries, or fewer. Every integer from **64,112,421** through **5,006,981,391,644,662,643,985,877,320,990,396,860,680** inclusive remains a subset sum. Both endpoints are sharp for this particular family. For example, deleting indices 78, 84, 85, 87 and 88 prevents 64,112,420. If an outside antichain conflicts with at most five family entries, its sum can be added to this entire interval. This last statement permits divisibility conflicts of any quotient size.

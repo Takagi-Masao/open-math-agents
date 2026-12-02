@@ -168,4 +168,37 @@ theorem divides_iff_selected {v upper : Nat} (pick : Prop) [Decidable pick]
       omega
     · exact fun h' => (h h').elim
 
+/-- All weights in a band of ratio at most R are incomparable once the
+integer quotients from 2 through R have been excluded. -/
+theorem band_incomparable {a b R : Nat} (ha : 0 < a) (order : a < b)
+    (band : b ≤ a * R)
+    (avoid : ∀ q, 2 ≤ q → q ≤ R → b ≠ a * q) : ¬ a ∣ b ∧ ¬ b ∣ a := by
+  constructor
+  · rintro ⟨q, he⟩
+    have bound : q ≤ R := by
+      apply Nat.le_of_mul_le_mul_left _ ha
+      simpa [← he] using band
+    have large : 2 ≤ q := by
+      cases q with
+      | zero => simp at he; omega
+      | succ q =>
+        cases q with
+        | zero => simp at he; omega
+        | succ => omega
+    exact avoid q large bound he
+  · exact fun h => (Nat.not_le_of_gt order) (Nat.le_of_dvd ha h)
+
+/-- A factor of the modulus above two protects its multiple from a larger
+shifted partition value when the unshifted value is zero modulo the modulus. -/
+theorem shift_two_incomparable {factor M lower p : Nat} (large : 2 < factor)
+    (factorLower : factor ∣ lower) (modulus : factor ∣ M) (zero : M ∣ p)
+    (positive : 0 < lower) (order : lower < p + 2) :
+    ¬ lower ∣ p + 2 ∧ ¬ p + 2 ∣ lower := by
+  constructor
+  · intro h
+    have divides := (Nat.dvd_add_iff_right (Nat.dvd_trans modulus zero)).mpr
+      (Nat.dvd_trans factorLower h)
+    exact (Nat.not_le_of_gt large) (Nat.le_of_dvd (by decide : 0 < 2) divides)
+  · exact fun h => (Nat.not_le_of_gt order) (Nat.le_of_dvd positive h)
+
 end PartitionSearch
