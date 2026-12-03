@@ -2,6 +2,8 @@
 
 The weights are $w_k=p(k)+2$ for $k>0$. A representation uses distinct weights with no member dividing another. The first result below is an exact finite computation. The second uses a published modular-form theorem and a separate finite computation. The universal exact-sum and perfect-power claims remain open. [Project statement](https://lefttosolve.com/p/oeis-a000041)
 
+For each fixed $0<\eta<1/3$, delete every upper index $j$ of a dividing pair with quotient at most $j^\eta$. A paper proof using Euler's recurrence and Fan's strong-completeness theorem shows that every sufficiently large integer is still an exact subset sum. Larger quotients remain possible. [Exact sums after sparse deletions](sparse-deletions.md)
+
 A further paper argument bounds the number of pairs with any fixed ratio $q>1$ by $O_q(1+\log\log(3N))$ through lower index $N$, with an extension to polynomially small errors in the ratio. A computation isolates 821 weights in the family below that can be translated by arbitrary subsets of a congruence progression in all but sparsely many fixed-ratio size windows. [Fixed quotients and consecutive sums](fixed-quotients.md)
 
 ## An exact interval after five adversarial deletions
