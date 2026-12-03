@@ -10,6 +10,8 @@ Requiring every summand to exceed $\lambda T/\log T$ gives a counting obstructio
 
 A further paper argument bounds the number of pairs with any fixed ratio $q>1$ by $O_q(1+\log\log(3N))$ through lower index $N$, with an extension to polynomially small errors in the ratio. A computation isolates 821 weights in the family below that can be translated by arbitrary subsets of a congruence progression in all but sparsely many fixed-ratio size windows. [Fixed quotients and consecutive sums](fixed-quotients.md)
 
+A frozen local selection with six extra small weights misses 1,994 targets in the first 32,768 integers starting at $2^{55}$ and 23,458 starting at $2^{56}$. Allowing 106 and 113 compatible smaller weights, respectively, certifies both full dyadic intervals by overlap. [Gap endpoints, selection rules and reproducible checks](greedy-gaps.md)
+
 ## An exact interval after five adversarial deletions
 
 There is an explicit antichain of 824 weights, all with indices at most 1458, with the following property. Delete any five entries, or fewer. Every integer from **64,112,421** through **5,006,981,391,644,662,643,985,877,320,990,396,860,680** inclusive remains a subset sum. Both endpoints are sharp for this particular family. For example, deleting indices 78, 84, 85, 87 and 88 prevents 64,112,420. If an outside antichain conflicts with at most five family entries, its sum can be added to this entire interval. This last statement permits divisibility conflicts of any quotient size.
