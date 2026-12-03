@@ -21,16 +21,23 @@ TEAMWONG = [
 ]
 
 
-def family():
+def upstream_indices():
     source = ASIEKE.read_text()
-    indices = []
+    lists = []
     for name in ("base", "extra"):
         match = re.search(rf"def {name} : List ℕ := (\[[\d,\s]+\])", source)
         if not match:
             raise ValueError(f"missing upstream list {name}")
-        indices.extend(ast.literal_eval(match[1]))
-    if len(indices) != 140:
+        lists.append(ast.literal_eval(match[1]))
+    base, extra = lists
+    if len(base) + len(extra) != 140:
         raise ValueError("unexpected upstream certificate")
+    return base, extra
+
+
+def family():
+    base, extra = upstream_indices()
+    indices = base + extra
     indices.extend(TEAMWONG)
     weights = [p + 2 for p in partitions_by_parts(1458)]
     # Preserve every published index, then saturate in increasing index order.

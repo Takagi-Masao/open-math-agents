@@ -201,4 +201,36 @@ theorem shift_two_incomparable {factor M lower p : Nat} (large : 2 < factor)
     exact (Nat.not_le_of_gt large) (Nat.le_of_dvd (by decide : 0 < 2) divides)
   · exact fun h => (Nat.not_le_of_gt order) (Nat.le_of_dvd positive h)
 
+/-- The residues of powers of three exclude two modulo thirteen. -/
+theorem three_pow_mod_thirteen (k : Nat) :
+    3^k % 13 = 1 ∨ 3^k % 13 = 3 ∨ 3^k % 13 = 9 := by
+  induction k with
+  | zero => decide
+  | succ k ih =>
+    rw [Nat.pow_succ, Nat.mul_mod]
+    rcases ih with h | h | h <;> rw [h] <;> decide
+
+/-- In a covered interval, choose the start residue and retain a block of
+length equal to the interval length minus d plus one. -/
+theorem covered_start_in_residue {lo hi d r : Nat} (hd : 0 < d)
+    (room : lo + d ≤ hi + 1) (P : Nat → Prop)
+    (covered : ∀ t, lo ≤ t → t ≤ hi → P t) :
+    ∃ start, lo ≤ start ∧ start ≤ hi ∧ start < lo + d ∧ start % d = r % d ∧
+      ∀ j, j + lo + d ≤ hi + 1 → P (start + j) := by
+  have ha := Nat.mod_lt lo hd
+  have hb := Nat.mod_lt r hd
+  suffices h : ∃ e, e < d ∧ (lo + e) % d = r % d by
+    obtain ⟨e, he, hres⟩ := h
+    exact ⟨lo + e, by omega, by omega, by omega, hres,
+      fun j hj => covered _ (by omega) (by omega)⟩
+  by_cases h : lo % d ≤ r % d
+  · let e := r % d - lo % d
+    have he : lo % d + e = r % d := by dsimp [e]; omega
+    refine ⟨e, by omega, ?_⟩
+    rw [← Nat.mod_add_mod lo d e, he, Nat.mod_eq_of_lt hb]
+  · let e := d + r % d - lo % d
+    have he : lo % d + e = r % d + d := by dsimp [e]; omega
+    refine ⟨e, by omega, ?_⟩
+    rw [← Nat.mod_add_mod lo d e, he, Nat.add_mod_right, Nat.mod_eq_of_lt hb]
+
 end PartitionSearch
