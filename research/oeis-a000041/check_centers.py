@@ -25,7 +25,7 @@ def check_protected_interval():
     if any(gcd(w, modulus) == 1 for w in kept_weights):
         raise ValueError("a retained weight has no protecting factor")
     print(f"{len(kept_weights)} retained weights. Modulus bit length: {modulus.bit_length()}.")
-    for budget in (0, 2):
+    for budget in range(6):
         left, right, low_loss, high_loss = certify(kept_indices, kept_weights, budget)
         for t, loss in ((left, low_loss), (right, high_loss)):
             chosen = reconstruct(kept_indices, kept_weights, set(loss), t)

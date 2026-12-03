@@ -93,8 +93,12 @@ The retained family of 821 weights covers the following closed intervals, even a
 | Additional erasures | Lower endpoint | Upper endpoint |
 |---:|---:|---:|
 | 0 | 5298 | 6527824500687013331344282147924628518220 |
+| 1 | 37366 | 6190836435293565709829707173044852818846 |
 | 2 | 245243 | 5864758967845885487656387788233645192244 |
+| 3 | 3093035 | 5569358793720888464658338398468430407247 |
+| 4 | 26548960 | 5283535403050294118156115590239303302171 |
+| 5 | 64117659 | 5006981391644662643985877320990396855377 |
 
 In each sufficiently large nonexceptional window, take **any subset** of the progression weights in the window and let its sum be $S$. Then every integer in $S$ plus the corresponding table interval has an exact antichain representation, using all selected large weights and only surviving small weights. For progression step $D$, there are $(3\log R/(\pi^2D)+o(1))m$ progression weights in the window by inversion of $F$ (its inverse derivative at $y$ is asymptotic to $3y/\pi^2$). Thus the set of choices grows with the scale. Different choices may have equal sums, and the intervals need not overlap between widely separated scales.
 
-Run `python check_centers.py` to recompute the finite intervals and enumerate the nine exact pairs with $2\le q\le100$ and $1\le i<j\le100000$. The run gives no explicit starting threshold for the analytic estimates. Lean checks the elementary band and congruence implications. The count does not bound arbitrarily growing quotients and does not establish coverage of every prescribed integer. [Numerical check](check_centers.py) · [Lean lemmas](PrimitiveExtension.lean)
+Run `python check_centers.py` to recompute the finite intervals for all deletion budgets from zero to five and enumerate the nine exact pairs with $2\le q\le100$ and $1\le i<j\le100000$. The run gives no explicit starting threshold for the analytic estimates. Lean checks the elementary band and congruence implications. The count does not bound arbitrarily growing quotients and does not establish coverage of every prescribed integer. [Numerical check](check_centers.py) · [Lean lemmas](PrimitiveExtension.lean)
