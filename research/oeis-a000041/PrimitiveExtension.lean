@@ -233,4 +233,23 @@ theorem covered_start_in_residue {lo hi d r : Nat} (hd : 0 < d)
     refine ⟨e, by omega, ?_⟩
     rw [← Nat.mod_add_mod lo d e, he, Nat.add_mod_right, Nat.mod_eq_of_lt hb]
 
+/-- Either of two subsets of the same block can translate a covered interval.
+Only one of these alternatives is used in each representation. -/
+theorem exchange_subset_sum_interval {pool block : List Nat} {lo hi a b : Nat}
+    (cover : ∀ n, lo ≤ n → n ≤ hi → HasSubsetSum pool n)
+    (ha : HasSubsetSum block a) (hb : HasSubsetSum block b)
+    (touch : lo + b ≤ hi + a + 1) :
+    ∀ n, lo + a ≤ n → n ≤ hi + b → HasSubsetSum (pool ++ block) n := by
+  have translate (s : Nat) (hs : HasSubsetSum block s) (n : Nat)
+      (low : lo + s ≤ n) (high : n ≤ hi + s) : HasSubsetSum (pool ++ block) n := by
+    obtain ⟨xs, hxs, sx⟩ := cover (n - s) (by omega) (by omega)
+    obtain ⟨ys, hys, sy⟩ := hs
+    refine ⟨xs ++ ys, hxs.append hys, ?_⟩
+    rw [List.sum_append, sx, sy]
+    omega
+  intro n hn htop
+  by_cases left : n ≤ hi + a
+  · exact translate a ha n hn left
+  · exact translate b hb n (by omega) htop
+
 end PartitionSearch
