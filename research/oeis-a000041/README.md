@@ -14,6 +14,8 @@ A frozen local selection with six extra small weights misses 1,994 targets in th
 
 For the frozen local pool on $[2^{1024},2^{1025}]$, counting forces at least 226 extra reserve weights and an exact construction suffices with 1,022. A paper argument using exchanges on short arithmetic progressions reduces the sufficient initial interval length by any fixed power of the exponent when the retained pool has enough total weight. [Bounds, proof and certificates](interior-reserve.md)
 
+A 5,005-weight family and the earlier finite certificate cover every target from 3 through $2^{4097}$ except 6. Selecting upper indices congruent to 4 modulo 5 also guarantees enough mutually nondividing upper weight at every sufficiently large scale and leaves all smaller multiples of 5 compatible with that family. [Finite certificate and remaining lower-weight condition](congruence-band.md)
+
 ## An exact interval after five adversarial deletions
 
 There is an explicit antichain of 824 weights, all with indices at most 1458, with the following property. Delete any five entries, or fewer. Every integer from **64,112,421** through **5,006,981,391,644,662,643,985,877,320,990,396,860,680** inclusive remains a subset sum. Both endpoints are sharp for this particular family. For example, deleting indices 78, 84, 85, 87 and 88 prevents 64,112,420. If an outside antichain conflicts with at most five family entries, its sum can be added to this entire interval. This last statement permits divisibility conflicts of any quotient size.
