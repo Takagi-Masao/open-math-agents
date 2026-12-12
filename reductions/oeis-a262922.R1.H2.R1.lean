@@ -1,0 +1,556 @@
+import OMAReductions.R_oeis_a262922_R1
+import Mathlib
+
+/-!
+# Reduction `oeis-a262922.R1.H2.R1`
+
+`R1.H2` is the last open hypothesis of the merged reduction `oeis-a262922.R1`
+(`R1.H1` is proved on main), so proving `R1.H2` proves A262922.  This file
+splits `R1.H2` at the **lane system** and settles one whole family of lanes.
+
+## The lane system
+
+From the data `(R, u, T, N, d)` of `R1.H2` put, for the lane `x` (a residue
+class modulo `T`),
+
+* value `A x = sequence R u (N+x)`, slope `B x = (d x).val`,
+* modulus at the `k`-th representative `N+x+k*T` equal to `N+x+k*T+2`.
+
+The affine relation gives `sequence R u (N+x+k*T) = A x + k*B x`, and the
+trichotomy `affine_lane_gcd_or_reset` (reproduced here, from the merged `R3`
+reduction, because a submission may import only its own reduction plus Mathlib)
+says that every lane is of exactly one of three types:
+
+* **add**    : `gcd = 1` for every `k`; then `B(x+1) = B x + T` and
+  `A(x+1) = A x + (N+x+2) + R` (`lane_add`);
+* **divide** : `gcd = g >= 2` for every `k` (in particular the slope of a
+  division lane of slope `0` stays `0`, `lane_div_zero`);
+* **reset**  : `B x > 0`, `B(x+1) = 0` and `T * A x = B x * (N+x+2)`; this is
+  the only way a slope can return to `0`.
+
+## What is proved here
+
+**Theorem (`no_add_only`).**  There is no solution of the lane system in which
+every lane is an addition, a reset, or a division of slope `0` — equivalently,
+in which no lane has a positive slope and a constant gcd `>= 2`.
+
+Proof.  Take a lane `p` of slope `0` that adds.  It exists: if no lane of slope
+`0` adds, then every lane of slope `0` divides, the slope stays `0` along the
+whole cycle (`lane_div_zero`), so every lane has slope `0`, contradicting the
+existence of a lane of slope `>= T`.
+
+Then `p, p+1, ...` are additions with slopes `0, T, 2T, ...` up to the first
+lane which is not an addition; that lane cannot be a division (its slope is
+positive) so it is a reset, at lane `p+j` say, and the slope bound `B <= 6T`
+forces `j <= 6`.  With the determinant `E x = T*A x - B x*(N+x+2)` the addition
+step is `E(x+1) = E x + T*(R-1) - B x`, so the `j` additions from `p` give
+
+    2*E(p+j) = 2*E(p) + 2*j*T*(R-1) - T*j*(j-1),
+
+while the reset at `p+j` gives `E(p+j) = 0` and `E(p) = T*A p`.  Hence
+`2*A p = j*(j+1-2*R)`; as `A p >= 1` and `j >= 1` this forces `j >= 2*R >= 8`,
+contradicting `j <= 6`.
+
+## The remaining hypotheses
+
+`main` decides between them with `by_cases` on "are there two distinct reset
+lanes?", so neither hypothesis has to assert that a reset exists:
+
+* **H1** — some lane has a positive slope and a constant gcd `>= 2`, and there
+  is **at most one** reset lane in a period (the single-excursion case);
+* **H2** — some lane has a positive slope and a constant gcd `>= 2`, and there
+  are **at least two** distinct reset lanes in a period (the chained-excursion
+  case).
+
+Both hypotheses carry the data of `R1.H2` (periodicity, the affine value
+recurrence, the slope rule, a slope `>= T` and a slope `0`), so each is a
+genuine sub-problem of `R1.H2`.
+-/
+
+namespace OMA.R_oeis_a262922_R1_H2_R1
+
+open OMA.S_oeis_a262922
+
+/-! ## Reproduced helpers (the merged `R1`/`R3` helpers are `private` there) -/
+
+/-- Positivity of the sequence. -/
+theorem positive {u : ℕ} (hu : 0 < u) (R n : ℕ) : 0 < sequence R u n := by
+  induction n with
+  | zero => exact hu
+  | succ n ih =>
+    rw [OMA.S_oeis_a262922.sequence]
+    split
+    · omega
+    · exact Nat.div_pos (Nat.le_of_dvd ih (Nat.gcd_dvd_left _ _))
+        (Nat.gcd_pos_of_pos_right _ (by omega))
+
+/-- An affine divisibility sequence is proportional. -/
+theorem affine_dvd_implies_proportional {a b c d N : ℕ} (hb : 0 < b)
+    (h : ∀ k ≥ N, a + k * b ∣ c + k * d) : b * c = d * a := by
+  let determinant := (b : ℤ) * c - (d : ℤ) * a
+  let k := N + determinant.natAbs + 1
+  have hk : N ≤ k := by dsimp [k]; omega
+  have hcast : ((a : ℤ) + k * b) ∣ (c : ℤ) + k * d := by
+    exact_mod_cast h k hk
+  have hleft : ((a : ℤ) + k * b) ∣ determinant := by
+    have h₁ := dvd_mul_of_dvd_right hcast (b : ℤ)
+    have h₂ := dvd_mul_right ((a : ℤ) + k * b) (d : ℤ)
+    have hdet : (b : ℤ) * ((c : ℤ) + k * d) - ((a : ℤ) + k * b) * d = determinant := by
+      unfold determinant
+      ring
+    rw [← hdet]
+    exact h₁.sub h₂
+  have hnat : a + k * b ∣ determinant.natAbs := by
+    have hdvd := Int.natAbs_dvd_natAbs.mpr hleft
+    rw [show (a : ℤ) + k * b = ((a + k * b : ℕ) : ℤ) by push_cast; rfl] at hdvd
+    simpa only [Int.natAbs_natCast] using hdvd
+  by_contra hne
+  have hd : determinant ≠ 0 := by
+    intro hz
+    exact hne (by exact_mod_cast sub_eq_zero.mp hz)
+  have hlarge : determinant.natAbs < a + k * b := by
+    have hmul := Nat.le_mul_of_pos_right k hb
+    dsimp [k] at *
+    omega
+  exact (not_le_of_gt hlarge) (Nat.le_of_dvd (Int.natAbs_pos.mpr hd) hnat)
+
+/-- Two adjacent affine lanes either have a fixed gcd everywhere or the input
+is proportional to the target time and the output is constant. -/
+theorem affine_lane_gcd_or_reset {a b c d n T R : ℕ}
+    (hc : 0 < c) (hn : 0 < n)
+    (hstep : ∀ k : ℕ, c + k * d =
+      if (a + k * b).gcd (n + k * T) = 1
+      then (a + k * b) + (n + k * T) + R
+      else (a + k * b) / (a + k * b).gcd (n + k * T)) :
+    (∃ g, ∀ k, (a + k * b).gcd (n + k * T) = g) ∨
+    (0 < b ∧ d = 0 ∧ T * a = b * n) := by
+  let g (k : ℕ) := (a + k * b).gcd (n + k * T)
+  have gpos (k : ℕ) : 0 < g k := Nat.gcd_pos_of_pos_right _ (by omega)
+  have divide (k : ℕ) (hk : g k ≠ 1) : a + k * b = (c + k * d) * g k := by
+    have he := hstep k
+    change c + k * d = if g k = 1 then _ else _ at he
+    rw [if_neg hk] at he
+    rw [he, Nat.div_mul_cancel (Nat.gcd_dvd_left _ _)]
+  by_cases hadd : d = b + T ∧ c = a + n + R
+  · left
+    refine ⟨1, fun k => ?_⟩
+    by_contra hk
+    have hg := gpos k
+    have hmul := divide k hk
+    have hle := Nat.le_mul_of_pos_right (c + k * d) hg
+    obtain ⟨hd, hca⟩ := hadd
+    nlinarith
+  have add_unique (i j : ℕ) (hi : g i = 1) (hj : g j = 1) : i = j := by
+    have add_eq (k : ℕ) (hk : g k = 1) :
+        c + k * d = (a + k * b) + (n + k * T) + R := by
+      have he := hstep k
+      change c + k * d = if g k = 1 then _ else _ at he
+      rwa [if_pos hk] at he
+    have h₁ := add_eq i hi
+    have h₂ := add_eq j hj
+    have hmul : ((i : ℤ) - j) * ((d : ℤ) - b - T) = 0 := by
+      zify at h₁ h₂
+      linear_combination h₁ - h₂
+    rcases mul_eq_zero.mp hmul with hz | hz
+    · omega
+    · have hd : d = b + T := by omega
+      exact (hadd ⟨hd, by rw [hd] at h₁; nlinarith⟩).elim
+  obtain ⟨M, hM⟩ : ∃ M, ∀ k ≥ M, g k ≠ 1 := by
+    by_cases ha : ∃ i, g i = 1
+    · obtain ⟨i, hi⟩ := ha
+      exact ⟨i + 1, fun k hk h => by have := add_unique i k hi h; omega⟩
+    · exact ⟨0, fun k _ h => ha ⟨k, h⟩⟩
+  by_cases hd : 0 < d
+  · have hdet : d * a = b * c := affine_dvd_implies_proportional hd (N := M)
+      (fun k hk => ⟨g k, divide k (hM k hk)⟩)
+    have hgM := gpos M
+    have hMne := hM M le_rfl
+    have hMmul := divide M hMne
+    have hcancel : (c + M * d) * (d * g M) = (c + M * d) * b := by
+      linear_combination d * hMmul.symm + hdet
+    have hfactor : d * g M = b := Nat.eq_of_mul_eq_mul_left (by omega) hcancel
+    have hbase : a = c * g M := by
+      rw [← hfactor] at hMmul
+      nlinarith only [hMmul]
+    left
+    refine ⟨g M, fun k => ?_⟩
+    have hx : a + k * b = (c + k * d) * g M := by rw [hbase, ← hfactor]; ring
+    have hk : g k ≠ 1 := by
+      intro hg
+      have hr := hstep k
+      change c + k * d = if g k = 1 then _ else _ at hr
+      rw [if_pos hg] at hr
+      have hle := Nat.le_mul_of_pos_right (c + k * d) hgM
+      omega
+    exact Nat.eq_of_mul_eq_mul_left (by omega) ((divide k hk).symm.trans hx)
+  · have hd0 : d = 0 := by omega
+    by_cases hb : 0 < b
+    · right
+      refine ⟨hb, hd0, ?_⟩
+      have hdiv (k : ℕ) (hk : M ≤ k) : a + k * b ∣ c * n + k * (c * T) := by
+        have he := divide k (hM k hk)
+        simp only [hd0, mul_zero, add_zero] at he
+        rw [he, show c * n + k * (c * T) = c * (n + k * T) by ring]
+        exact Nat.mul_dvd_mul_left c (Nat.gcd_dvd_right _ _)
+      have hz := affine_dvd_implies_proportional hb hdiv
+      have hcancel : c * (T * a) = c * (b * n) := by linear_combination -hz
+      exact Nat.eq_of_mul_eq_mul_left hc hcancel
+    · have hb0 : b = 0 := by omega
+      left
+      refine ⟨g M, fun k => ?_⟩
+      have hx : a = c * g M := by
+        simpa [hb0, hd0] using divide M (hM M le_rfl)
+      have hk : g k ≠ 1 := by
+        intro hg
+        have hr := hstep k
+        change c + k * d = if g k = 1 then _ else _ at hr
+        rw [if_pos hg, hb0, hd0] at hr
+        have hle := Nat.le_mul_of_pos_right c (gpos M)
+        omega
+      have hh : a = c * g k := by simpa [hb0, hd0] using divide k hk
+      exact Nat.eq_of_mul_eq_mul_left hc (hh.symm.trans hx)
+
+
+
+/-! ## The lane system -/
+
+variable {R u T N : ℕ}
+
+/-- Periodic increments are periodic at multiples of the period. -/
+theorem d_period {d : ℕ → ℕ} (hper : ∀ n, d (n+T) = d n) :
+    ∀ n k : ℕ, d (n + k*T) = d n := by
+  intro n k
+  induction k with
+  | zero => simp
+  | succ k ih =>
+    rw [Nat.succ_mul, ← Nat.add_assoc, hper, ih]
+
+/-- The affine value formula along a lane. -/
+theorem affine {d : ℕ → Fin (6*T+1)}
+    (hper : ∀ n, d (n+T) = d n)
+    (haff : ∀ n, sequence R u (N+n+T) = sequence R u (N+n) + (d n).val) :
+    ∀ n k : ℕ, sequence R u (N + n + k*T) = sequence R u (N+n) + k*(d n).val := by
+  intro n k
+  induction k with
+  | zero => simp
+  | succ k ih =>
+    have key : N + n + (k+1)*T = N + (n + k*T) + T := by ring
+    rw [key, haff]
+    simp only [← Nat.add_assoc]
+    rw [ih, d_period (d := fun m => (d m).val) (fun m => by rw [hper]) n k]
+    ring
+
+/-- An addition lane: the slope grows by the period and the value by the
+modulus plus `R`. -/
+theorem lane_add {d : ℕ → Fin (6*T+1)}
+    (hper : ∀ n, d (n+T) = d n)
+    (haff : ∀ n, sequence R u (N+n+T) = sequence R u (N+n) + (d n).val)
+    {x : ℕ} (hx : ∀ k, (sequence R u (N+x+k*T)).gcd (N+x+k*T+2) = 1) :
+    (d (x+1)).val = (d x).val + T ∧
+      sequence R u (N+x+1) = sequence R u (N+x) + (N+x+2) + R := by
+  have key : ∀ k : ℕ, sequence R u (N+x+1) + k*(d (x+1)).val
+      = sequence R u (N+x) + k*(d x).val + (N+x+k*T+2) + R := by
+    intro k
+    have hidx : N+x+k*T+1 = N+(x+1)+k*T := by ring
+    have hE : sequence R u (N+x+k*T+1)
+        = sequence R u (N+x) + k*(d x).val + (N+x+k*T+2) + R := by
+      rw [OMA.S_oeis_a262922.sequence, if_pos (hx k),
+        affine (R:=R) (u:=u) (T:=T) (N:=N) (d:=d) hper haff x k]
+    have hF : sequence R u (N+x+k*T+1) = sequence R u (N+x+1) + k*(d (x+1)).val := by
+      rw [hidx, affine (R:=R) (u:=u) (T:=T) (N:=N) (d:=d) hper haff (x+1) k]
+      simp only [← Nat.add_assoc]
+    rw [← hF, hE]
+  have e0 := key 0
+  have e1 := key 1
+  simp only [zero_mul, one_mul, Nat.add_zero] at e0 e1
+  exact ⟨by omega, by omega⟩
+
+/-- A division lane of slope `0` keeps the slope at `0`. -/
+theorem lane_div_zero {d : ℕ → Fin (6*T+1)}
+    (hper : ∀ n, d (n+T) = d n)
+    (haff : ∀ n, sequence R u (N+n+T) = sequence R u (N+n) + (d n).val)
+    {x g : ℕ} (hg : 2 ≤ g)
+    (hx : ∀ k, (sequence R u (N+x+k*T)).gcd (N+x+k*T+2) = g)
+    (hb : (d x).val = 0) : (d (x+1)).val = 0 := by
+  have key : ∀ k : ℕ, sequence R u (N+x+k*T+1) = sequence R u (N+x+k*T) / g := by
+    intro k
+    rw [OMA.S_oeis_a262922.sequence, if_neg (by rw [hx k]; omega), hx k]
+  have F : ∀ k : ℕ, sequence R u (N+x+k*T+1) = sequence R u (N+x+1) + k*(d (x+1)).val := by
+    intro k
+    have hidx : N+x+k*T+1 = N+(x+1)+k*T := by ring
+    rw [hidx, affine (R:=R) (u:=u) (T:=T) (N:=N) (d:=d) hper haff (x+1) k]
+    simp only [← Nat.add_assoc]
+  have e0 := key 0
+  have e1 := key 1
+  have f1 := F 1
+  simp only [zero_mul, one_mul, Nat.add_zero] at e0 e1 f1
+  have g1 : sequence R u (N+x+T) = sequence R u (N+x) := by
+    have h := affine (R:=R) (u:=u) (T:=T) (N:=N) (d:=d) hper haff x 1
+    simpa [hb] using h
+  rw [g1] at e1
+  omega
+
+
+/-! ## The excursion argument -/
+
+/-- **No lane system in which every lane is an addition, a reset, or a division
+of slope `0`.**  This is what remains of `R1.H2` once a lane of positive slope
+with a constant gcd `>= 2` is assumed absent. -/
+theorem no_add_only {R u T N : ℕ} {d : ℕ → Fin (6*T+1)}
+    (hR : 4 ≤ R) (hT : 0 < T) (hu : 0 < u)
+    (hper : ∀ n, d (n+T) = d n)
+    (haff : ∀ n, sequence R u (N+n+T) = sequence R u (N+n) + (d n).val)
+    (hzero : ∃ n, (d n).val = 0)
+    (hhigh : ∃ n, T ≤ (d n).val)
+    (hclass : ∀ x, (∀ k, (sequence R u (N+x+k*T)).gcd (N+x+k*T+2) = 1) ∨
+                   (0 < (d x).val ∧ (d (x+1)).val = 0 ∧
+                     T * sequence R u (N+x) = (d x).val * (N+x+2)) ∨
+                   ((d x).val = 0 ∧ ∃ g, 2 ≤ g ∧
+                     ∀ k, (sequence R u (N+x+k*T)).gcd (N+x+k*T+2) = g)) :
+    False := by
+  classical
+  -- a zero lane inside one period
+  have hz0 : ∃ x, x < T ∧ (d x).val = 0 := by
+    obtain ⟨n₀, hn₀⟩ := hzero
+    refine ⟨n₀ % T, Nat.mod_lt n₀ hT, ?_⟩
+    have hd := d_period (d := fun m => (d m).val) (fun m => by rw [hper]) (n₀ % T) (n₀ / T)
+    have hcomm : n₀ % T + n₀ / T * T = n₀ := by
+      rw [Nat.mul_comm]; exact Nat.mod_add_div n₀ T
+    rw [hcomm] at hd
+    rw [← hd]; exact hn₀
+  -- a zero lane that is an addition, or else the slopes are all zero
+  have key : ∃ p, (d p).val = 0 ∧ ∀ k, (sequence R u (N+p+k*T)).gcd (N+p+k*T+2) = 1 := by
+    by_cases h : ∃ p, (d p).val = 0 ∧ ∀ k, (sequence R u (N+p+k*T)).gcd (N+p+k*T+2) = 1
+    · exact h
+    · exfalso
+      obtain ⟨x₀, hx₀lt, hx₀⟩ := hz0
+      have hdivg : ∀ x, (d x).val = 0 → ∃ g, 2 ≤ g ∧
+          ∀ k, (sequence R u (N+x+k*T)).gcd (N+x+k*T+2) = g := by
+        intro x hx
+        rcases hclass x with hh | hh | hh
+        · exact absurd ⟨x, hx, hh⟩ h
+        · omega
+        · exact hh.2
+      have hall : ∀ k, (d (x₀ + k)).val = 0 := by
+        intro k
+        induction k with
+        | zero => simpa using hx₀
+        | succ k ih =>
+          obtain ⟨g, hg, hgcd⟩ := hdivg (x₀ + k) ih
+          exact lane_div_zero hper haff hg hgcd ih
+      obtain ⟨y, hy⟩ := hhigh
+      have hy0 : (d y).val = 0 := by
+        by_cases hle : x₀ ≤ y
+        · have hy' : y = x₀ + (y - x₀) := by omega
+          rw [hy']; exact hall _
+        · have hgt : y < x₀ := by omega
+          have hy' : y + T = x₀ + (y + T - x₀) := by omega
+          have h1 : (d (y + T)).val = 0 := by
+            rw [hy']
+            exact hall _
+          have h2 := d_period (d := fun m => (d m).val) (fun m => by rw [hper]) y 1
+          rw [one_mul] at h2
+          rw [← h2]; exact h1
+      omega
+  obtain ⟨p, hpz, hpadd⟩ := key
+  -- the slopes along a run of additions are `0, T, 2T, ...`
+  have slope_run : ∀ i, (∀ m < i, ∀ k, (sequence R u (N+(p+m)+k*T)).gcd (N+(p+m)+k*T+2) = 1)
+      → (d (p+i)).val = i*T := by
+    intro i
+    induction i with
+    | zero => intro _; simpa using hpz
+    | succ i ih =>
+      intro h
+      have hb : (d (p+i)).val = i*T := ih (fun m hm => h m (by omega))
+      have ha := (lane_add hper haff (h i (by omega))).1
+      have hpi : p + (i+1) = p+i+1 := by omega
+      rw [hpi, ha, hb]; ring
+  -- the first lane which is not an addition
+  have hex : ∃ i, ¬ ∀ k, (sequence R u (N+(p+i)+k*T)).gcd (N+(p+i)+k*T+2) = 1 := by
+    by_contra hcon
+    push Not at hcon
+    have hall : ∀ m < 7, ∀ k, (sequence R u (N+(p+m)+k*T)).gcd (N+(p+m)+k*T+2) = 1 := by
+      intro m hm
+      rcases Nat.eq_zero_or_pos m with h0 | hpos
+      · rw [h0]; exact hpadd
+      · exact hcon m
+    have h7 : (d (p+7)).val = 7*T := slope_run 7 hall
+    have := (d (p+7)).isLt
+    omega
+  set j := Nat.find hex with hjdef
+  have hjnotadd : ¬ ∀ k, (sequence R u (N+(p+j)+k*T)).gcd (N+(p+j)+k*T+2) = 1 := by
+    rw [hjdef]; exact Nat.find_spec hex
+  have hjmin : ∀ i < j, ∀ k, (sequence R u (N+(p+i)+k*T)).gcd (N+(p+i)+k*T+2) = 1 := by
+    intro i hi
+    by_contra h
+    have h1 := Nat.find_min' hex h
+    omega
+  have hjpos : 0 < j := by
+    rcases Nat.eq_zero_or_pos j with h | h
+    · rw [h] at hjnotadd; exact absurd hpadd hjnotadd
+    · exact h
+  have hjle6 : j ≤ 6 := by
+    by_contra hcon
+    have h7 : 7 ≤ j := by omega
+    have hall : ∀ m < 7, ∀ k, (sequence R u (N+(p+m)+k*T)).gcd (N+(p+m)+k*T+2) = 1 :=
+      fun m hm => hjmin m (by omega)
+    have h7T : (d (p+j)).val = j*T := slope_run j hjmin
+    have hge : 7*T ≤ (d (p+j)).val := by rw [h7T]; exact Nat.mul_le_mul_right T h7
+    have := (d (p+j)).isLt
+    omega
+  -- lane `p+j` is a reset
+  have hres : (d (p+j)).val = j*T ∧ (d (p+j+1)).val = 0 ∧
+      T * sequence R u (N+(p+j)) = (d (p+j)).val * (N+(p+j)+2) := by
+    have hbj : (d (p+j)).val = j*T := slope_run j hjmin
+    have hbpos : 0 < (d (p+j)).val := by rw [hbj]; exact Nat.mul_pos hjpos hT
+    rcases hclass (p+j) with h | h | h
+    · exact absurd h hjnotadd
+    · exact ⟨hbj, h.2.1, h.2.2⟩
+    · omega
+  -- the determinant
+  let E : ℕ → ℤ := fun x =>
+    (T:ℤ) * (sequence R u (N+x) : ℤ) - ((d x).val : ℤ) * ((N+x+2 : ℕ) : ℤ)
+  have E_add : ∀ x, (∀ k, (sequence R u (N+x+k*T)).gcd (N+x+k*T+2) = 1) →
+      E (x+1) = E x + (T:ℤ)*((R:ℤ)-1) - ((d x).val : ℤ) := by
+    intro x hx
+    obtain ⟨hb, ha⟩ := lane_add hper haff hx
+    have h1 : N + (x+1) = N + x + 1 := by omega
+    simp only [E, h1, hb, ha]
+    push_cast
+    ring
+  have E_run : ∀ m ≤ j, 2 * E (p+m) = 2 * E p + 2*((m:ℤ)*((T:ℤ)*((R:ℤ)-1)))
+      - (T:ℤ)*((m:ℤ)*((m:ℤ)-1)) := by
+    intro m
+    induction m with
+    | zero => intro _; simp
+    | succ m ih =>
+      intro hm
+      have ih' := ih (by omega)
+      have hb : ((d (p+m)).val : ℤ) = (m:ℤ)*(T:ℤ) := by
+        have h := slope_run m (fun i hi => hjmin i (by omega))
+        have h' : ((d (p+m)).val : ℤ) = ((m*T : ℕ) : ℤ) := by exact_mod_cast h
+        push_cast at h' ⊢
+        linarith
+      have hpm : p + (m+1) = p+m+1 := by omega
+      have hstep : E (p+(m+1)) = E (p+m) + (T:ℤ)*((R:ℤ)-1) - (m:ℤ)*(T:ℤ) := by
+        have h := E_add (p+m) (hjmin m (by omega))
+        rw [hpm, h, hb]
+      rw [hstep]
+      push_cast
+      linear_combination ih'
+  have hzeroE : E (p+j) = 0 := by
+    have h := hres.2.2
+    have h' : (T:ℤ) * (sequence R u (N+(p+j)) : ℤ)
+        = ((d (p+j)).val : ℤ) * ((N+(p+j)+2 : ℕ) : ℤ) := by exact_mod_cast h
+    simp only [E]; linarith
+  have hEp : E p = (T:ℤ) * (sequence R u (N+p) : ℤ) := by
+    simp only [E, hpz]; ring
+  have hr := E_run j le_rfl
+  rw [hzeroE, hEp] at hr
+  have hTpos : (0:ℤ) < T := by exact_mod_cast hT
+  have hA : (1:ℤ) ≤ (sequence R u (N+p) : ℤ) := by
+    have := positive hu R (N+p); exact_mod_cast this
+  have hj1 : (1:ℤ) ≤ (j:ℤ) := by exact_mod_cast hjpos
+  have hj6 : (j:ℤ) ≤ 6 := by exact_mod_cast hjle6
+  have hR4 : (4:ℤ) ≤ (R:ℤ) := by exact_mod_cast hR
+  have hkey : (T:ℤ) * ((j:ℤ) * ((j:ℤ)+1-2*(R:ℤ))) = 2 * ((T:ℤ) * (sequence R u (N+p) : ℤ)) := by
+    linarith
+  have hkey2 : (j:ℤ) * ((j:ℤ)+1-2*(R:ℤ)) = 2 * (sequence R u (N+p) : ℤ) := by
+    nlinarith [hkey, hTpos]
+  nlinarith [hkey2, hA, hj1, hj6, hR4]
+
+/-- The lane trichotomy derived from the recurrence. -/
+theorem lane_trichotomy {R u T N : ℕ} {d : ℕ → Fin (6*T+1)}
+    (hper : ∀ n, d (n+T) = d n)
+    (haff : ∀ n, sequence R u (N+n+T) = sequence R u (N+n) + (d n).val)
+    (hu : 0 < u) (x : ℕ) :
+    (∃ g, ∀ k, (sequence R u (N+x+k*T)).gcd (N+x+k*T+2) = g) ∨
+    (0 < (d x).val ∧ (d (x+1)).val = 0 ∧ T * sequence R u (N+x) = (d x).val * (N+x+2)) := by
+  have hc : 0 < sequence R u (N+x+1) := positive hu R (N+x+1)
+  have hn : 0 < N+x+2 := by omega
+  have hconv : ∀ k : ℕ, (sequence R u (N+x) + k*(d x).val).gcd (N+x+2+k*T)
+      = (sequence R u (N+x+k*T)).gcd (N+x+k*T+2) := by
+    intro k
+    rw [show N+x+2+k*T = N+x+k*T+2 by omega,
+      affine (R:=R) (u:=u) (T:=T) (N:=N) (d:=d) hper haff x k]
+  have hstep : ∀ k : ℕ, sequence R u (N+x+1) + k*(d (x+1)).val =
+      if (sequence R u (N+x) + k*(d x).val).gcd (N+x+2+k*T) = 1
+      then (sequence R u (N+x) + k*(d x).val) + (N+x+2+k*T) + R
+      else (sequence R u (N+x) + k*(d x).val) /
+        (sequence R u (N+x) + k*(d x).val).gcd (N+x+2+k*T) := by
+    intro k
+    have h1 : sequence R u (N+x+k*T) = sequence R u (N+x) + k*(d x).val :=
+      affine (R:=R) (u:=u) (T:=T) (N:=N) (d:=d) hper haff x k
+    have h2 : sequence R u (N+x+k*T+1) = sequence R u (N+x+1) + k*(d (x+1)).val := by
+      have hidx : N+x+k*T+1 = N+(x+1)+k*T := by ring
+      rw [hidx, affine (R:=R) (u:=u) (T:=T) (N:=N) (d:=d) hper haff (x+1) k]
+      simp only [← Nat.add_assoc]
+    rw [← h2, ← h1, show N+x+2+k*T = N+x+k*T+2 by omega, OMA.S_oeis_a262922.sequence]
+  rcases affine_lane_gcd_or_reset (a := sequence R u (N+x)) (b := (d x).val)
+    (c := sequence R u (N+x+1)) (d := (d (x+1)).val) (n := N+x+2) hc hn hstep with h | h
+  · left
+    obtain ⟨g, hg⟩ := h
+    exact ⟨g, fun k => by rw [← hconv k]; exact hg k⟩
+  · exact Or.inr h
+
+/-- The mixed case with **at most one** reset lane in a period. -/
+def H1 : Prop :=
+  ∀ (R u T N : ℕ) (d : ℕ → Fin (6*T+1)), 4 ≤ R → 0 < u → 0 < T →
+    (∀ n, d (n+T) = d n) →
+    (∀ n, sequence R u (N+n+T) = sequence R u (N+n) + (d n).val) →
+    (∃ x, 0 < (d x).val ∧ ∃ g, 2 ≤ g ∧
+      ∀ k, (sequence R u (N+x+k*T)).gcd (N+x+k*T+2) = g) →
+    (∀ x y, 0 < (d x).val → (d (x+1)).val = 0 →
+        T * sequence R u (N+x) = (d x).val * (N+x+2) →
+      0 < (d y).val → (d (y+1)).val = 0 →
+        T * sequence R u (N+y) = (d y).val * (N+y+2) → x = y) →
+    False
+
+/-- The mixed case with **at least two** distinct reset lanes in a period. -/
+def H2 : Prop :=
+  ∀ (R u T N : ℕ) (d : ℕ → Fin (6*T+1)), 4 ≤ R → 0 < u → 0 < T →
+    (∀ n, d (n+T) = d n) →
+    (∀ n, sequence R u (N+n+T) = sequence R u (N+n) + (d n).val) →
+    (∃ x, 0 < (d x).val ∧ ∃ g, 2 ≤ g ∧
+      ∀ k, (sequence R u (N+x+k*T)).gcd (N+x+k*T+2) = g) →
+    (∃ x y, x ≠ y ∧ (0 < (d x).val ∧ (d (x+1)).val = 0 ∧
+        T * sequence R u (N+x) = (d x).val * (N+x+2)) ∧
+      (0 < (d y).val ∧ (d (y+1)).val = 0 ∧
+        T * sequence R u (N+y) = (d y).val * (N+y+2))) →
+    False
+
+theorem main : H1 → H2 → OMA.R_oeis_a262922_R1.H2 := by
+  intro h1 h2 R u T N hR hu hT d hdata hzero
+  obtain ⟨hper, haff, hstep, hhigh⟩ := hdata
+  -- every lane is an addition, a reset, or a division of constant gcd
+  by_cases hdp : ∃ x, 0 < (d x).val ∧ ∃ g, 2 ≤ g ∧
+      ∀ k, (sequence R u (N+x+k*T)).gcd (N+x+k*T+2) = g
+  · by_cases htwo : ∃ x y, x ≠ y ∧ (0 < (d x).val ∧ (d (x+1)).val = 0 ∧
+        T * sequence R u (N+x) = (d x).val * (N+x+2)) ∧
+      (0 < (d y).val ∧ (d (y+1)).val = 0 ∧
+        T * sequence R u (N+y) = (d y).val * (N+y+2))
+    · exact h2 R u T N d hR hu hT hper haff hdp htwo
+    · refine h1 R u T N d hR hu hT hper haff hdp ?_
+      intro x y hx1 hx2 hx3 hy1 hy2 hy3
+      by_contra hne
+      exact htwo ⟨x, y, hne, ⟨hx1, hx2, hx3⟩, ⟨hy1, hy2, hy3⟩⟩
+  · obtain ⟨r, _, hrr⟩ := hhigh
+    refine no_add_only hR hT hu hper haff hzero ⟨r, hrr⟩ ?_
+    intro x
+    rcases lane_trichotomy hper haff hu x with ⟨g, hg⟩ | hres
+    · by_cases hg1 : g = 1
+      · left
+        intro k
+        rw [hg k, hg1]
+      · right; right
+        have hg2 : 2 ≤ g := by
+          have hp : 0 < (sequence R u (N+x+0*T)).gcd (N+x+0*T+2) :=
+            Nat.gcd_pos_of_pos_left _ (by simpa using positive hu R (N+x))
+          rw [hg 0] at hp
+          omega
+        refine ⟨?_, g, hg2, hg⟩
+        by_contra hpos
+        exact hdp ⟨x, Nat.pos_of_ne_zero hpos, g, hg2, hg⟩
+    · exact Or.inr (Or.inl hres)
+
+end OMA.R_oeis_a262922_R1_H2_R1
