@@ -430,6 +430,169 @@ theorem exists_reset {d : ℕ → Fin (6*T+1)}
     rw [hidx]
     exact hj0
 
+
+/-!
+## The exact fixed-divisor criterion (`H2-EXACT.md` Theorem 1)
+
+Every search so far tested "the class gcd is constant" on a window of `k`.  The
+next two lemmas replace that by the exact finite criterion.  For a lane whose
+values are `A + k*B` and whose moduli are `M + k*T`, put
+
+    d = gcd (gcd A M) (gcd B T)        (the "fixed divisor"),
+    W = (T/d)*(A/d) - (B/d)*(M/d)      (an integer; for the lane's determinant
+                                        `E = T*A - B*M` one has `E = d^2 * W`),
+
+with the natural quotients (`d` divides all four numbers).
+
+* `fixed_divisor_eq` (Theorem 1(a)): if the gcd is constant on the lane, it is `d`.
+* `gcd_const_iff` (Theorem 1(b)): the gcd is constant (`= d`) **iff** no prime
+  `p` of `W` has a `k` with `p | A/d + k*(B/d)` and `p | M/d + k*(T/d)`.
+
+Proof of (b): `gcd (A+kB) (M+kT) = d * gcd (A/d + k*(B/d)) (M/d + k*(T/d))`
+(`gcd_reduce`); a common prime divisor `p` of the two reduced terms divides
+`(T/d)*(A/d + k*(B/d)) - (B/d)*(M/d + k*(T/d)) = W`, because the `k`-terms
+cancel.  Conversely a prime of `W` dividing both reduced terms at some `k`
+makes the reduced gcd exceed `1`.  No hypothesis on `W` is needed: the `W = 0`
+case is the proportional lane, and the criterion correctly reports "not
+constant" there.
+-/
+
+/-! The exact fixed-divisor criterion for a lane (A262922, H2-EXACT Theorem 1). -/
+
+
+/-- Theorem 1(a): if the gcd of `A + k*B` and `M + k*T` is constant, it is the
+fixed divisor `gcd (gcd A M) (gcd B T)`. -/
+theorem fixed_divisor_eq {A B M T g : ℕ}
+    (h : ∀ k, (A + k*B).gcd (M + k*T) = g) :
+    g = (A.gcd M).gcd (B.gcd T) := by
+  have h0 := h 0
+  have h1 := h 1
+  simp only [Nat.zero_mul, Nat.add_zero, Nat.one_mul] at h0 h1
+  have hA : g ∣ A := h0 ▸ Nat.gcd_dvd_left A M
+  have hM : g ∣ M := h0 ▸ Nat.gcd_dvd_right A M
+  have hAB : g ∣ A + B := h1 ▸ Nat.gcd_dvd_left (A+B) (M+T)
+  have hMT : g ∣ M + T := h1 ▸ Nat.gcd_dvd_right (A+B) (M+T)
+  have hB : g ∣ B := by
+    have := Nat.dvd_sub hAB hA
+    simpa using this
+  have hT : g ∣ T := by
+    have := Nat.dvd_sub hMT hM
+    simpa using this
+  have hgd : g ∣ (A.gcd M).gcd (B.gcd T) :=
+    Nat.dvd_gcd (Nat.dvd_gcd hA hM) (Nat.dvd_gcd hB hT)
+  have hdg : (A.gcd M).gcd (B.gcd T) ∣ g := by
+    have h1 : (A.gcd M).gcd (B.gcd T) ∣ A.gcd M := Nat.gcd_dvd_left _ _
+    have h2 : (A.gcd M).gcd (B.gcd T) ∣ A := h1.trans (Nat.gcd_dvd_left A M)
+    have h3 : (A.gcd M).gcd (B.gcd T) ∣ M := h1.trans (Nat.gcd_dvd_right A M)
+    rw [← h0]
+    exact Nat.dvd_gcd h2 h3
+  exact Nat.dvd_antisymm hgd hdg
+
+/-- The fixed divisor divides all four data. -/
+theorem dvd_of_fixed {A B M T : ℕ} :
+    ((A.gcd M).gcd (B.gcd T)) ∣ A ∧ ((A.gcd M).gcd (B.gcd T)) ∣ M ∧
+    ((A.gcd M).gcd (B.gcd T)) ∣ B ∧ ((A.gcd M).gcd (B.gcd T)) ∣ T := by
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · exact (Nat.gcd_dvd_left _ _).trans (Nat.gcd_dvd_left A M)
+  · exact (Nat.gcd_dvd_left _ _).trans (Nat.gcd_dvd_right A M)
+  · exact (Nat.gcd_dvd_right _ _).trans (Nat.gcd_dvd_left B T)
+  · exact (Nat.gcd_dvd_right _ _).trans (Nat.gcd_dvd_right B T)
+
+/-- The reduction of a lane to its fixed divisor. -/
+theorem gcd_reduce {A B M T : ℕ} (k : ℕ) :
+    (A + k*B).gcd (M + k*T)
+      = ((A.gcd M).gcd (B.gcd T)) *
+        ((A/((A.gcd M).gcd (B.gcd T)) + k*(B/((A.gcd M).gcd (B.gcd T)))).gcd
+         (M/((A.gcd M).gcd (B.gcd T)) + k*(T/((A.gcd M).gcd (B.gcd T))))) := by
+  obtain ⟨hA, hM, hB, hT⟩ := dvd_of_fixed (A:=A) (B:=B) (M:=M) (T:=T)
+  have hA' : (A.gcd M).gcd (B.gcd T) * (A / ((A.gcd M).gcd (B.gcd T))) = A := by
+    rw [Nat.mul_comm]; exact Nat.div_mul_cancel hA
+  have hB' : (A.gcd M).gcd (B.gcd T) * (B / ((A.gcd M).gcd (B.gcd T))) = B := by
+    rw [Nat.mul_comm]; exact Nat.div_mul_cancel hB
+  have hM' : (A.gcd M).gcd (B.gcd T) * (M / ((A.gcd M).gcd (B.gcd T))) = M := by
+    rw [Nat.mul_comm]; exact Nat.div_mul_cancel hM
+  have hT' : (A.gcd M).gcd (B.gcd T) * (T / ((A.gcd M).gcd (B.gcd T))) = T := by
+    rw [Nat.mul_comm]; exact Nat.div_mul_cancel hT
+  have e1 : ((A.gcd M).gcd (B.gcd T)) * (A/((A.gcd M).gcd (B.gcd T))
+      + k*(B/((A.gcd M).gcd (B.gcd T)))) = A + k*B := by
+    calc ((A.gcd M).gcd (B.gcd T)) * (A/((A.gcd M).gcd (B.gcd T))
+          + k*(B/((A.gcd M).gcd (B.gcd T))))
+        = ((A.gcd M).gcd (B.gcd T)) * (A/((A.gcd M).gcd (B.gcd T)))
+          + k * (((A.gcd M).gcd (B.gcd T)) * (B/((A.gcd M).gcd (B.gcd T)))) := by ring
+      _ = A + k*B := by rw [hA', hB']
+  have e2 : ((A.gcd M).gcd (B.gcd T)) * (M/((A.gcd M).gcd (B.gcd T))
+      + k*(T/((A.gcd M).gcd (B.gcd T)))) = M + k*T := by
+    calc ((A.gcd M).gcd (B.gcd T)) * (M/((A.gcd M).gcd (B.gcd T))
+          + k*(T/((A.gcd M).gcd (B.gcd T))))
+        = ((A.gcd M).gcd (B.gcd T)) * (M/((A.gcd M).gcd (B.gcd T)))
+          + k * (((A.gcd M).gcd (B.gcd T)) * (T/((A.gcd M).gcd (B.gcd T)))) := by ring
+      _ = M + k*T := by rw [hM', hT']
+  rw [← e1, ← e2, Nat.gcd_mul_left]
+
+
+
+/-- Theorem 1(b): the exact criterion.  With `d` the fixed divisor, the gcd is
+constant (`= d`) exactly when no prime of `W = (T/d)*(A/d) - (B/d)*(M/d)` has a
+common zero in the two reduced progressions `A/d + k*(B/d)` and
+`M/d + k*(T/d)`. -/
+theorem gcd_const_iff {A B M T : ℕ} (hT : 0 < T) :
+    ((∀ k, (A + k*B).gcd (M + k*T) = (A.gcd M).gcd (B.gcd T)) ↔
+      ∀ p : ℕ, p.Prime →
+        (p : ℤ) ∣ ((T/((A.gcd M).gcd (B.gcd T)) : ℕ) : ℤ)
+            * ((A/((A.gcd M).gcd (B.gcd T)) : ℕ) : ℤ)
+          - ((B/((A.gcd M).gcd (B.gcd T)) : ℕ) : ℤ)
+            * ((M/((A.gcd M).gcd (B.gcd T)) : ℕ) : ℤ) →
+        ¬ ∃ k : ℕ, p ∣ (A/((A.gcd M).gcd (B.gcd T))
+              + k*(B/((A.gcd M).gcd (B.gcd T))))
+            ∧ p ∣ (M/((A.gcd M).gcd (B.gcd T))
+              + k*(T/((A.gcd M).gcd (B.gcd T))))) := by
+  set d := (A.gcd M).gcd (B.gcd T) with hdD
+  obtain ⟨hA, hM, hB, hTd⟩ := dvd_of_fixed (A:=A) (B:=B) (M:=M) (T:=T)
+  have hdpos : 0 < d := by
+    rw [hdD]
+    exact Nat.gcd_pos_of_pos_right _ (Nat.gcd_pos_of_pos_right _ hT)
+  set W : ℤ := ((T/d : ℕ) : ℤ) * ((A/d : ℕ) : ℤ) - ((B/d : ℕ) : ℤ) * ((M/d : ℕ) : ℤ) with hW
+  have key : ∀ (p k : ℕ), p ∣ (A/d + k*(B/d)) → p ∣ (M/d + k*(T/d)) → (p:ℤ) ∣ W := by
+    intro p k hx hy
+    have h1 : (p:ℤ) ∣ (((T/d) * (A/d + k*(B/d)) : ℕ) : ℤ) := by
+      exact_mod_cast dvd_mul_of_dvd_right hx (T/d)
+    have h2 : (p:ℤ) ∣ (((B/d) * (M/d + k*(T/d)) : ℕ) : ℤ) := by
+      exact_mod_cast dvd_mul_of_dvd_right hy (B/d)
+    have hsub : (p:ℤ) ∣ (((T/d) * (A/d + k*(B/d)) : ℕ) : ℤ)
+        - (((B/d) * (M/d + k*(T/d)) : ℕ) : ℤ) := dvd_sub h1 h2
+    have heq : (((T/d) * (A/d + k*(B/d)) : ℕ) : ℤ)
+        - (((B/d) * (M/d + k*(T/d)) : ℕ) : ℤ) = W := by
+      rw [hW]; push_cast; ring
+    rw [heq] at hsub
+    exact hsub
+  constructor
+  · intro hconst p hp hpW
+    rintro ⟨k, hx, hy⟩
+    have hpdvd : p ∣ (A/d + k*(B/d)).gcd (M/d + k*(T/d)) := Nat.dvd_gcd hx hy
+    have hq : (A/d + k*(B/d)).gcd (M/d + k*(T/d)) ≠ 1 := by
+      intro h1
+      rw [h1] at hpdvd
+      exact hp.not_dvd_one hpdvd
+    have hred := gcd_reduce (A:=A) (B:=B) (M:=M) (T:=T) k
+    rw [← hdD] at hred
+    have hc := hconst k
+    rw [hred] at hc
+    have h1 : (A/d + k*(B/d)).gcd (M/d + k*(T/d)) = 1 := by
+      have h2 : d * (A/d + k*(B/d)).gcd (M/d + k*(T/d)) = d * 1 := by rw [hc, Nat.mul_one]
+      exact Nat.eq_of_mul_eq_mul_left hdpos h2
+    exact hq h1
+  · intro hcrit k
+    have hred := gcd_reduce (A:=A) (B:=B) (M:=M) (T:=T) k
+    rw [← hdD] at hred
+    rw [hred]
+    have hq : (A/d + k*(B/d)).gcd (M/d + k*(T/d)) = 1 := by
+      by_contra hne
+      obtain ⟨p, hp, hpdvd⟩ := Nat.exists_prime_and_dvd hne
+      have hx : p ∣ (A/d + k*(B/d)) := hpdvd.trans (Nat.gcd_dvd_left _ _)
+      have hy : p ∣ (M/d + k*(T/d)) := hpdvd.trans (Nat.gcd_dvd_right _ _)
+      exact hcrit p hp (key p k hx hy) ⟨k, hx, hy⟩
+    rw [hq, Nat.mul_one]
+
 /-! ## The excursion argument -/
 
 /-- **No lane system in which every lane is an addition, a reset, or a division
