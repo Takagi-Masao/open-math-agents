@@ -432,6 +432,69 @@ theorem exists_reset {d : ℕ → Fin (6*T+1)}
     exact hj0
 
 
+/-- Some lane of slope `0` is an addition (otherwise every slope stays `0`). -/
+theorem exists_zero_slope_add {d : ℕ → Fin (6*T+1)}
+    (hT : 0 < T) (hu : 0 < u)
+    (hper : ∀ n, d (n+T) = d n)
+    (haff : ∀ n, sequence R u (N+n+T) = sequence R u (N+n) + (d n).val)
+    (htri : ∀ x, (∃ g, ∀ k, (sequence R u (N+x+k*T)).gcd (N+x+k*T+2) = g) ∨
+      (0 < (d x).val ∧ (d (x+1)).val = 0 ∧
+        T * sequence R u (N+x) = (d x).val * (N+x+2)))
+    (hzero : ∃ x, (d x).val = 0) (hhigh : ∃ x, T ≤ (d x).val) :
+    ∃ x, (d x).val = 0 ∧ ∀ k, (sequence R u (N+x+k*T)).gcd (N+x+k*T+2) = 1 := by
+  classical
+  by_contra hcon
+  push Not at hcon
+  -- a zero lane inside one period
+  obtain ⟨n₀, hn₀⟩ := hzero
+  have hz0 : ∃ x, x < T ∧ (d x).val = 0 := by
+    refine ⟨n₀ % T, Nat.mod_lt n₀ hT, ?_⟩
+    have hd := d_period (d := fun m => (d m).val) (fun m => by rw [hper]) (n₀ % T) (n₀ / T)
+    have hcomm : n₀ % T + n₀ / T * T = n₀ := by
+      rw [Nat.mul_comm]; exact Nat.mod_add_div n₀ T
+    rw [hcomm] at hd
+    rw [← hd]; exact hn₀
+  obtain ⟨x₀, hx₀lt, hx₀⟩ := hz0
+  -- every zero lane is a division lane
+  have hdivg : ∀ x, (d x).val = 0 → ∃ g, 2 ≤ g ∧
+      ∀ k, (sequence R u (N+x+k*T)).gcd (N+x+k*T+2) = g := by
+    intro x hx
+    rcases htri x with ⟨g, hg⟩ | hh
+    · have hg1 : g ≠ 1 := by
+        intro h1
+        obtain ⟨k, hk⟩ := hcon x hx
+        exact hk (by rw [hg k, h1])
+      have hg2 : 2 ≤ g := by
+        have hp : 0 < (sequence R u (N+x+0*T)).gcd (N+x+0*T+2) :=
+          Nat.gcd_pos_of_pos_left _ (by simpa using positive hu R (N+x))
+        rw [hg 0] at hp
+        omega
+      exact ⟨g, hg2, hg⟩
+    · omega
+  -- the slope stays zero all the way round
+  have hall : ∀ k, (d (x₀ + k)).val = 0 := by
+    intro k
+    induction k with
+    | zero => simpa using hx₀
+    | succ k ih =>
+      obtain ⟨g, hg, hgcd⟩ := hdivg (x₀ + k) ih
+      exact lane_div_zero hper haff hg hgcd ih
+  obtain ⟨y, hy⟩ := hhigh
+  have hy0 : (d y).val = 0 := by
+    by_cases hle : x₀ ≤ y
+    · have hy' : y = x₀ + (y - x₀) := by omega
+      rw [hy']; exact hall _
+    · have hge : y < x₀ := by omega
+      have hmod : x₀ < T := hx₀lt
+      have hy' : y + T = x₀ + (y + T - x₀) := by omega
+      have h1 : (d (y + T)).val = 0 := by
+        rw [hy']
+        exact hall _
+      have h2 := d_period (d := fun m => (d m).val) (fun m => by rw [hper]) y 1
+      rw [one_mul] at h2
+      rw [← h2]; exact h1
+  omega
+
 /-!
 ## The exact fixed-divisor criterion (`H2-EXACT.md` Theorem 1)
 
