@@ -68,9 +68,9 @@ lanes?" and then on the parity of `T`; the existence of a reset is proved in the
 file (`exists_reset`), so `H1`/`H2` are exactly the single-excursion case:
 
 * **H1** — at most one reset lane (hence exactly one), **`T` even**;
-* **H2** — at most one reset lane (hence exactly one), **`T` odd**;
+* **H2** — at most one reset lane (hence exactly one), **`T` odd**, **`R` odd**;
 * **H3** — at least two distinct reset lanes, **`T` even**;
-* **H4** — at least two distinct reset lanes, **`T` odd**.
+* **H4** — at least two distinct reset lanes, **`T` odd**, **`R` odd**.
 
 All four carry the data of `R1.H2` plus the existence of a lane with positive
 slope and constant gcd `>= 2`.  The parity cut is the one the `R3` work used and
@@ -740,6 +740,157 @@ theorem prime_dvd_reduced_slope_of_const {A B M T : ℕ} (hT : 0 < T)
   exact ((gcd_const_iff hT).mp hconst p hp hpW) ⟨k, hx, hky⟩
 
 
+/-- An odd divisor of an even product forces the cofactor to be even. -/
+theorem two_dvd_of_dvd_mul_odd {dd X : ℕ} (hdd : ¬ 2 ∣ dd) (h : 2 ∣ dd * X) : 2 ∣ X := by
+  have h1 : dd % 2 = 1 := by
+    rcases Nat.mod_two_eq_zero_or_one dd with h' | h'
+    · exact absurd (Nat.dvd_of_mod_eq_zero h') hdd
+    · exact h'
+  have h2 : (dd * X) % 2 = 0 := Nat.mod_eq_zero_of_dvd h
+  rw [Nat.mul_mod, h1, Nat.one_mul] at h2
+  have h3 : X % 2 % 2 = X % 2 := Nat.mod_eq_of_lt (Nat.mod_lt X (by norm_num))
+  rw [h3] at h2
+  exact Nat.dvd_of_mod_eq_zero h2
+
+/-- **Odd periods force odd `R`.**  In an affine tail with a zero-slope lane and `R >= 4`,
+an odd period forces `R` odd; equivalently, for even `R` the period is even.
+
+Proof.  Some zero-slope lane adds (`exists_zero_slope_add`); its value `c` is odd, because the
+gcd condition at `k = N+x+2` sees the even modulus `m*(1+T)` (`T` odd).  The successor lane has
+slope `T` (odd), value `A = c + m + R` and modulus `M = m+1`; it is not a reset (`T*A = T*M`
+would give `c + R = 1`), so its gcd is constant, and the corollary of the exact criterion
+(`prime_dvd_reduced_slope_of_const`, with `p = 2`) says `2` cannot divide the reduced
+determinant `W`, because `2` does not divide the reduced slope `T/d`.  If `R` were even then
+`A - M = c + R - 1` would be even, hence `A/d - M/d` even (`d` odd), hence `2 | W`. -/
+theorem odd_period_odd_R {R u T N : ℕ} {d : ℕ → Fin (6*T+1)}
+    (hR : 4 ≤ R) (hT : 0 < T) (hu : 0 < u) (hodd : Odd T)
+    (hper : ∀ n, d (n+T) = d n)
+    (haff : ∀ n, sequence R u (N+n+T) = sequence R u (N+n) + (d n).val)
+    (htri : ∀ x, (∃ g, ∀ k, (sequence R u (N+x+k*T)).gcd (N+x+k*T+2) = g) ∨
+      (0 < (d x).val ∧ (d (x+1)).val = 0 ∧
+        T * sequence R u (N+x) = (d x).val * (N+x+2)))
+    (hzero : ∃ x, (d x).val = 0) (hhigh : ∃ x, T ≤ (d x).val) :
+    Odd R := by
+  classical
+  obtain ⟨x₀, hx₀, hx₀add⟩ := exists_zero_slope_add hT hu hper haff htri hzero hhigh
+  set c := sequence R u (N+x₀) with hc
+  set m := N + x₀ + 2 with hm
+  -- (1) the flat value is odd
+  have hcodd : Odd c := by
+    have h1 := hx₀add m
+    have haff' : sequence R u (N+x₀+m*T) = c := by
+      rw [affine (R:=R) (u:=u) (T:=T) (N:=N) (d:=d) hper haff x₀ m, hx₀, hc,
+        Nat.mul_zero, Nat.add_zero]
+    rw [haff'] at h1
+    have hidx : N + x₀ + m*T + 2 = m * (1 + T) := by rw [hm]; ring
+    rw [hidx] at h1
+    obtain ⟨s, hs⟩ := hodd
+    have h2m : 2 ∣ m * (1 + T) := by
+      rw [Nat.add_comm 1 T]
+      exact dvd_mul_of_dvd_right ⟨s + 1, by rw [hs]; ring⟩ m
+    rcases Nat.even_or_odd c with he | ho
+    · exfalso
+      rw [even_iff_two_dvd] at he
+      have h2 : 2 ∣ c.gcd (m * (1 + T)) := Nat.dvd_gcd he h2m
+      rw [h1] at h2
+      exact absurd h2 (by norm_num)
+    · exact ho
+  -- (2) the successor lane
+  have hb1 : (d (x₀+1)).val = T := by
+    have h := (lane_add hper haff hx₀add).1
+    rw [hx₀] at h
+    omega
+  have ha1 : sequence R u (N+x₀+1) = c + m + R := by
+    have h := (lane_add hper haff hx₀add).2
+    rw [← hc, ← hm] at h
+    exact h
+  have hnotres : ¬ (0 < (d (x₀+1)).val ∧ (d (x₀+2)).val = 0 ∧
+      T * sequence R u (N+x₀+1) = (d (x₀+1)).val * (N+x₀+1+2)) := by
+    rintro ⟨-, -, heq⟩
+    rw [ha1, hb1] at heq
+    have hidx : N+x₀+1+2 = m + 1 := by omega
+    rw [hidx] at heq
+    have h2 : c + m + R = m + 1 := Nat.eq_of_mul_eq_mul_left hT heq
+    omega
+  -- (3) its gcd is constant
+  set A := sequence R u (N+x₀+1) with hA
+  set M := N+x₀+1+2 with hM
+  have hg : ∃ g, ∀ k, (A + k*T).gcd (M + k*T) = g := by
+    rcases htri (x₀+1) with ⟨g, hg⟩ | hh
+    · refine ⟨g, fun k => ?_⟩
+      have ha : sequence R u (N+(x₀+1)+k*T) = A + k*T := by
+        have h0 := affine (R:=R) (u:=u) (T:=T) (N:=N) (d:=d) hper haff (x₀+1) k
+        rw [h0, hb1]
+        have hN : N + (x₀+1) = N + x₀ + 1 := by omega
+        rw [hN, hA]
+      have hm2 : N+(x₀+1)+k*T+2 = M + k*T := by rw [hM]; ring
+      have hk := hg k
+      rwa [ha, hm2] at hk
+    · exact absurd hh hnotres
+  have hconst : ∀ k, (A + k*T).gcd (M + k*T) = (A.gcd M).gcd (T.gcd T) := by
+    intro k
+    obtain ⟨g, hgk⟩ := hg
+    rw [← fixed_divisor_eq hgk]
+    exact hgk k
+  -- (4) `2` does not divide the reduced determinant
+  set dd := (A.gcd M).gcd (T.gcd T) with hdd
+  have hddT : dd ∣ T := by
+    rw [hdd]; exact (Nat.gcd_dvd_right _ _).trans (Nat.gcd_dvd_right _ _)
+  have h2W : ¬ (2:ℤ) ∣ ((T/dd : ℕ) : ℤ) * ((A/dd : ℕ) : ℤ)
+      - ((T/dd : ℕ) : ℤ) * ((M/dd : ℕ) : ℤ) := by
+    intro hdvd
+    have h2B : 2 ∣ T / dd := by
+      have h := prime_dvd_reduced_slope_of_const (A:=A) (B:=T) (M:=M) (T:=T) hT hconst
+        Nat.prime_two (by rw [← hdd]; exact hdvd)
+      rwa [← hdd] at h
+    have hdivdvd : T / dd ∣ T := ⟨dd, (Nat.div_mul_cancel hddT).symm⟩
+    have h2T : 2 ∣ T := h2B.trans hdivdvd
+    rw [← even_iff_two_dvd] at h2T
+    obtain ⟨a, ha⟩ := hodd
+    obtain ⟨b, hb⟩ := h2T
+    omega
+  -- (5) if `R` were even then `2` would divide it
+  rcases Nat.even_or_odd R with hRe | hRo
+  · exfalso
+    have hAM : A - M = c + R - 1 := by rw [ha1, hM, hm]; omega
+    have hMeA : M ≤ A := by rw [ha1, hM, hm]; omega
+    have h2AM : 2 ∣ A - M := by
+      rw [hAM]
+      obtain ⟨s, hs⟩ := hcodd
+      obtain ⟨t, ht⟩ := hRe
+      exact ⟨s + t, by omega⟩
+    have hddA : dd ∣ A := by
+      rw [hdd]; exact (Nat.gcd_dvd_left _ _).trans (Nat.gcd_dvd_left _ _)
+    have hddM : dd ∣ M := by
+      rw [hdd]; exact (Nat.gcd_dvd_left _ _).trans (Nat.gcd_dvd_right _ _)
+    have hddodd : ¬ 2 ∣ dd := by
+      intro h2
+      have h2T : 2 ∣ T := h2.trans hddT
+      rw [← even_iff_two_dvd] at h2T
+      obtain ⟨a, ha⟩ := hodd
+      obtain ⟨b, hb⟩ := h2T
+      omega
+    have hsplit : A - M = dd * (A/dd - M/dd) := by
+      have h1 : A = dd * (A/dd) := by
+        rw [Nat.mul_comm dd (A/dd)]; exact (Nat.div_mul_cancel hddA).symm
+      have h2 : M = dd * (M/dd) := by
+        rw [Nat.mul_comm dd (M/dd)]; exact (Nat.div_mul_cancel hddM).symm
+      conv_lhs => rw [h1, h2]
+      exact (Nat.mul_sub dd (A/dd) (M/dd)).symm
+    have h2X : 2 ∣ (A/dd - M/dd) := by
+      rw [hsplit] at h2AM
+      exact two_dvd_of_dvd_mul_odd hddodd h2AM
+    apply h2W
+    have hcs : (((A/dd - M/dd) : ℕ) : ℤ) = ((A/dd : ℕ) : ℤ) - ((M/dd : ℕ) : ℤ) :=
+      Nat.cast_sub (Nat.div_le_div_right hMeA)
+    have hW : ((T/dd : ℕ) : ℤ) * ((A/dd : ℕ) : ℤ) - ((T/dd : ℕ) : ℤ) * ((M/dd : ℕ) : ℤ)
+        = ((T/dd : ℕ) : ℤ) * (((A/dd - M/dd) : ℕ) : ℤ) := by
+      rw [hcs]; ring
+    rw [hW]
+    obtain ⟨w, hw⟩ := h2X
+    exact ⟨((T/dd : ℕ) : ℤ) * (w : ℤ), by rw [hw]; push_cast; ring⟩
+  · exact hRo
+
 /-! ## The excursion argument -/
 
 /-- **No lane system in which every lane is an addition, a reset, or a division
@@ -972,7 +1123,7 @@ def H2 : Prop :=
         T * sequence R u (N+x) = (d x).val * (N+x+2) →
       0 < (d y).val → (d (y+1)).val = 0 →
         T * sequence R u (N+y) = (d y).val * (N+y+2) → x = y) →
-    Odd T → False
+    Odd T → Odd R → False
 
 /-- The mixed case with **at least two** distinct reset lanes in a period and an
 **even** period. -/
@@ -1000,7 +1151,7 @@ def H4 : Prop :=
         T * sequence R u (N+x) = (d x).val * (N+x+2)) ∧
       (0 < (d y).val ∧ (d (y+1)).val = 0 ∧
         T * sequence R u (N+y) = (d y).val * (N+y+2))) →
-    Odd T → False
+    Odd T → Odd R → False
 
 theorem main : H1 → H2 → H3 → H4 → OMA.R_oeis_a262922_R1.H2 := by
   intro h1 h2 h3 h4 R u T N hR hu hT d hdata hzero
@@ -1014,7 +1165,14 @@ theorem main : H1 → H2 → H3 → H4 → OMA.R_oeis_a262922_R1.H2 := by
         T * sequence R u (N+y) = (d y).val * (N+y+2))
     · by_cases hpar : Even T
       · exact h3 R u T N d hR hu hT hper haff hdp htwo hpar
-      · exact h4 R u T N d hR hu hT hper haff hdp htwo (Nat.not_even_iff_odd.mp hpar)
+      · have hoddT : Odd T := Nat.not_even_iff_odd.mp hpar
+        rcases Nat.even_or_odd R with hRe | hRo
+        · exfalso
+          obtain ⟨a, ha⟩ := hRe
+          obtain ⟨b, hb⟩ := odd_period_odd_R hR hT hu hoddT hper haff
+            (fun x => lane_trichotomy hper haff hu x) hzero ⟨r, hrr⟩
+          omega
+        · exact h4 R u T N d hR hu hT hper haff hdp htwo hoddT hRo
     · have hreset := exists_reset hT hu hper haff
         (fun x => lane_trichotomy hper haff hu x) hzero ⟨r, hrr⟩
       have huniq : ∀ x y, 0 < (d x).val → (d (x+1)).val = 0 →
@@ -1026,8 +1184,14 @@ theorem main : H1 → H2 → H3 → H4 → OMA.R_oeis_a262922_R1.H2 := by
         exact htwo ⟨x, y, hne, ⟨hx1, hx2, hx3⟩, ⟨hy1, hy2, hy3⟩⟩
       by_cases hpar : Even T
       · exact h1 R u T N d hR hu hT hper haff hdp hreset huniq hpar
-      · exact h2 R u T N d hR hu hT hper haff hdp hreset huniq
-          (Nat.not_even_iff_odd.mp hpar)
+      · have hoddT : Odd T := Nat.not_even_iff_odd.mp hpar
+        rcases Nat.even_or_odd R with hRe | hRo
+        · exfalso
+          obtain ⟨a, ha⟩ := hRe
+          obtain ⟨b, hb⟩ := odd_period_odd_R hR hT hu hoddT hper haff
+            (fun x => lane_trichotomy hper haff hu x) hzero ⟨r, hrr⟩
+          omega
+        · exact h2 R u T N d hR hu hT hper haff hdp hreset huniq hoddT hRo
   · refine no_add_only hR hT hu hper haff hzero ⟨r, hrr⟩ ?_
     intro x
     rcases lane_trichotomy hper haff hu x with ⟨g, hg⟩ | hres
