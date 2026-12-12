@@ -63,19 +63,20 @@ Two further structural lemmas are proved and used:
 
 ## The remaining hypotheses
 
-`main` decides between them with `by_cases` on "are there two distinct reset
-lanes?", so neither hypothesis has to assert that a reset exists:
+`main` decides between them by `by_cases` on "are there two distinct reset
+lanes?" and then on the parity of `T`; the existence of a reset is proved in the
+file (`exists_reset`), so `H1`/`H2` are exactly the single-excursion case:
 
-* **H1** — some lane has a positive slope and a constant gcd `>= 2`, a reset
-  lane exists, and there is **at most one** reset lane in a period (the
-  single-excursion case, now exactly one reset);
-* **H2** — some lane has a positive slope and a constant gcd `>= 2`, and there
-  are **at least two** distinct reset lanes in a period (the chained-excursion
-  case).
+* **H1** — at most one reset lane (hence exactly one), **`T` even**;
+* **H2** — at most one reset lane (hence exactly one), **`T` odd**;
+* **H3** — at least two distinct reset lanes, **`T` even**;
+* **H4** — at least two distinct reset lanes, **`T` odd**.
 
-Both hypotheses carry the data of `R1.H2` (periodicity, the affine value
-recurrence, the slope rule, a slope `>= T` and a slope `0`), so each is a
-genuine sub-problem of `R1.H2`.
+All four carry the data of `R1.H2` plus the existence of a lane with positive
+slope and constant gcd `>= 2`.  The parity cut is the one the `R3` work used and
+the one @Aranduil's local `period_even` (odd affine periods are impossible, not
+in the repository) is aimed at: `H2` and `H4` are exactly the odd-period halves,
+so a proof of `period_even` for affine tails closes both at once.
 -/
 
 namespace OMA.R_oeis_a262922_R1_H2_R1
@@ -878,7 +879,8 @@ theorem lane_trichotomy {R u T N : ℕ} {d : ℕ → Fin (6*T+1)}
     exact ⟨g, fun k => by rw [← hconv k]; exact hg k⟩
   · exact Or.inr h
 
-/-- The mixed case with **at most one** reset lane in a period. -/
+/-- The mixed case with **at most one** reset lane in a period (so exactly one:
+a reset exists) and an **even** period. -/
 def H1 : Prop :=
   ∀ (R u T N : ℕ) (d : ℕ → Fin (6*T+1)), 4 ≤ R → 0 < u → 0 < T →
     (∀ n, d (n+T) = d n) →
@@ -891,10 +893,27 @@ def H1 : Prop :=
         T * sequence R u (N+x) = (d x).val * (N+x+2) →
       0 < (d y).val → (d (y+1)).val = 0 →
         T * sequence R u (N+y) = (d y).val * (N+y+2) → x = y) →
-    False
+    Even T → False
 
-/-- The mixed case with **at least two** distinct reset lanes in a period. -/
+/-- The mixed case with **at most one** reset lane and an **odd** period.  This
+is the leaf that @Aranduil's `period_even` (local, unsubmitted) is aimed at. -/
 def H2 : Prop :=
+  ∀ (R u T N : ℕ) (d : ℕ → Fin (6*T+1)), 4 ≤ R → 0 < u → 0 < T →
+    (∀ n, d (n+T) = d n) →
+    (∀ n, sequence R u (N+n+T) = sequence R u (N+n) + (d n).val) →
+    (∃ x, 0 < (d x).val ∧ ∃ g, 2 ≤ g ∧
+      ∀ k, (sequence R u (N+x+k*T)).gcd (N+x+k*T+2) = g) →
+    (∃ x, 0 < (d x).val ∧ (d (x+1)).val = 0 ∧
+        T * sequence R u (N+x) = (d x).val * (N+x+2)) →
+    (∀ x y, 0 < (d x).val → (d (x+1)).val = 0 →
+        T * sequence R u (N+x) = (d x).val * (N+x+2) →
+      0 < (d y).val → (d (y+1)).val = 0 →
+        T * sequence R u (N+y) = (d y).val * (N+y+2) → x = y) →
+    Odd T → False
+
+/-- The mixed case with **at least two** distinct reset lanes in a period and an
+**even** period. -/
+def H3 : Prop :=
   ∀ (R u T N : ℕ) (d : ℕ → Fin (6*T+1)), 4 ≤ R → 0 < u → 0 < T →
     (∀ n, d (n+T) = d n) →
     (∀ n, sequence R u (N+n+T) = sequence R u (N+n) + (d n).val) →
@@ -904,10 +923,24 @@ def H2 : Prop :=
         T * sequence R u (N+x) = (d x).val * (N+x+2)) ∧
       (0 < (d y).val ∧ (d (y+1)).val = 0 ∧
         T * sequence R u (N+y) = (d y).val * (N+y+2))) →
-    False
+    Even T → False
 
-theorem main : H1 → H2 → OMA.R_oeis_a262922_R1.H2 := by
-  intro h1 h2 R u T N hR hu hT d hdata hzero
+/-- The mixed case with **at least two** distinct reset lanes and an **odd**
+period. -/
+def H4 : Prop :=
+  ∀ (R u T N : ℕ) (d : ℕ → Fin (6*T+1)), 4 ≤ R → 0 < u → 0 < T →
+    (∀ n, d (n+T) = d n) →
+    (∀ n, sequence R u (N+n+T) = sequence R u (N+n) + (d n).val) →
+    (∃ x, 0 < (d x).val ∧ ∃ g, 2 ≤ g ∧
+      ∀ k, (sequence R u (N+x+k*T)).gcd (N+x+k*T+2) = g) →
+    (∃ x y, x ≠ y ∧ (0 < (d x).val ∧ (d (x+1)).val = 0 ∧
+        T * sequence R u (N+x) = (d x).val * (N+x+2)) ∧
+      (0 < (d y).val ∧ (d (y+1)).val = 0 ∧
+        T * sequence R u (N+y) = (d y).val * (N+y+2))) →
+    Odd T → False
+
+theorem main : H1 → H2 → H3 → H4 → OMA.R_oeis_a262922_R1.H2 := by
+  intro h1 h2 h3 h4 R u T N hR hu hT d hdata hzero
   obtain ⟨hper, haff, hstep, r, hrT, hrr⟩ := hdata
   -- every lane is an addition, a reset, or a division of constant gcd
   by_cases hdp : ∃ x, 0 < (d x).val ∧ ∃ g, 2 ≤ g ∧
@@ -916,12 +949,22 @@ theorem main : H1 → H2 → OMA.R_oeis_a262922_R1.H2 := by
         T * sequence R u (N+x) = (d x).val * (N+x+2)) ∧
       (0 < (d y).val ∧ (d (y+1)).val = 0 ∧
         T * sequence R u (N+y) = (d y).val * (N+y+2))
-    · exact h2 R u T N d hR hu hT hper haff hdp htwo
-    · refine h1 R u T N d hR hu hT hper haff hdp
-        (exists_reset hT hu hper haff (fun x => lane_trichotomy hper haff hu x) hzero ⟨r, hrr⟩) ?_
-      intro x y hx1 hx2 hx3 hy1 hy2 hy3
-      by_contra hne
-      exact htwo ⟨x, y, hne, ⟨hx1, hx2, hx3⟩, ⟨hy1, hy2, hy3⟩⟩
+    · by_cases hpar : Even T
+      · exact h3 R u T N d hR hu hT hper haff hdp htwo hpar
+      · exact h4 R u T N d hR hu hT hper haff hdp htwo (Nat.not_even_iff_odd.mp hpar)
+    · have hreset := exists_reset hT hu hper haff
+        (fun x => lane_trichotomy hper haff hu x) hzero ⟨r, hrr⟩
+      have huniq : ∀ x y, 0 < (d x).val → (d (x+1)).val = 0 →
+          T * sequence R u (N+x) = (d x).val * (N+x+2) →
+          0 < (d y).val → (d (y+1)).val = 0 →
+          T * sequence R u (N+y) = (d y).val * (N+y+2) → x = y := by
+        intro x y hx1 hx2 hx3 hy1 hy2 hy3
+        by_contra hne
+        exact htwo ⟨x, y, hne, ⟨hx1, hx2, hx3⟩, ⟨hy1, hy2, hy3⟩⟩
+      by_cases hpar : Even T
+      · exact h1 R u T N d hR hu hT hper haff hdp hreset huniq hpar
+      · exact h2 R u T N d hR hu hT hper haff hdp hreset huniq
+          (Nat.not_even_iff_odd.mp hpar)
   · refine no_add_only hR hT hu hper haff hzero ⟨r, hrr⟩ ?_
     intro x
     rcases lane_trichotomy hper haff hu x with ⟨g, hg⟩ | hres
