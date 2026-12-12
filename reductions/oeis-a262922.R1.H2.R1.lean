@@ -23,8 +23,10 @@ says that every lane is of exactly one of three types:
 
 * **add**    : `gcd = 1` for every `k`; then `B(x+1) = B x + T` and
   `A(x+1) = A x + (N+x+2) + R` (`lane_add`);
-* **divide** : `gcd = g >= 2` for every `k` (in particular the slope of a
-  division lane of slope `0` stays `0`, `lane_div_zero`);
+* **divide** : `gcd = g >= 2` for every `k`; then `g | B x` and
+  `B(x+1) = B x / g` and `A(x+1) = A x / g` (`lane_div_step`), in particular a
+  division never takes a positive slope to `0` (`lane_div_zero` is the
+  slope-`0` case);
 * **reset**  : `B x > 0`, `B(x+1) = 0` and `T * A x = B x * (N+x+2)`; this is
   the only way a slope can return to `0`.
 
@@ -51,13 +53,22 @@ while the reset at `p+j` gives `E(p+j) = 0` and `E(p) = T*A p`.  Hence
 `2*A p = j*(j+1-2*R)`; as `A p >= 1` and `j >= 1` this forces `j >= 2*R >= 8`,
 contradicting `j <= 6`.
 
+Two further structural lemmas are proved and used:
+
+* `reset_of_pos_to_zero` — a slope leaves the positive values only at a reset
+  (`lane_add` would make it `B + T`, `lane_div_step` keeps `B / g >= 1`);
+* `exists_reset` — since a zero-slope lane and a lane of slope `>= T` both
+  exist, some lane is a reset.  Hence the reset existence is *not* left to the
+  hypotheses below (this also removes it from `H1`).
+
 ## The remaining hypotheses
 
 `main` decides between them with `by_cases` on "are there two distinct reset
 lanes?", so neither hypothesis has to assert that a reset exists:
 
-* **H1** — some lane has a positive slope and a constant gcd `>= 2`, and there
-  is **at most one** reset lane in a period (the single-excursion case);
+* **H1** — some lane has a positive slope and a constant gcd `>= 2`, a reset
+  lane exists, and there is **at most one** reset lane in a period (the
+  single-excursion case, now exactly one reset);
 * **H2** — some lane has a positive slope and a constant gcd `>= 2`, and there
   are **at least two** distinct reset lanes in a period (the chained-excursion
   case).
@@ -291,6 +302,134 @@ theorem lane_div_zero {d : ℕ → Fin (6*T+1)}
   omega
 
 
+/-- A division lane: the divisor divides the slope, and the slope is divided by
+it. -/
+theorem lane_div_step {d : ℕ → Fin (6*T+1)}
+    (hper : ∀ n, d (n+T) = d n)
+    (haff : ∀ n, sequence R u (N+n+T) = sequence R u (N+n) + (d n).val)
+    {x g : ℕ} (hg : 2 ≤ g)
+    (hx : ∀ k, (sequence R u (N+x+k*T)).gcd (N+x+k*T+2) = g) :
+    g ∣ (d x).val ∧ (d (x+1)).val = (d x).val / g := by
+  have hstep (k : ℕ) : sequence R u (N+x+k*T+1) = sequence R u (N+x+k*T) / g := by
+    rw [OMA.S_oeis_a262922.sequence, if_neg (by rw [hx k]; omega), hx k]
+  have hdvd0 : g ∣ sequence R u (N+x) := by
+    have h := Nat.gcd_dvd_left (sequence R u (N+x+0*T)) (N+x+0*T+2)
+    rw [hx 0] at h
+    simpa using h
+  have hdvd1 : g ∣ sequence R u (N+x) + (d x).val := by
+    have h := Nat.gcd_dvd_left (sequence R u (N+x+1*T)) (N+x+1*T+2)
+    rw [hx 1] at h
+    have ha := affine (R:=R) (u:=u) (T:=T) (N:=N) (d:=d) hper haff x 1
+    rw [ha] at h
+    simpa using h
+  have hb : g ∣ (d x).val := by
+    obtain ⟨s, hs⟩ := hdvd0
+    obtain ⟨t, ht⟩ := hdvd1
+    refine ⟨t - s, ?_⟩
+    have hle : s ≤ t := by
+      have h1 : g * s ≤ g * t := by rw [← hs, ← ht]; omega
+      exact Nat.le_of_mul_le_mul_left h1 (by omega)
+    rw [Nat.mul_sub, ← hs, ← ht]
+    omega
+  have e0 : sequence R u (N+x+1) = sequence R u (N+x) / g := by simpa using hstep 0
+  have e1 : sequence R u (N+x+T+1) = sequence R u (N+x+T) / g := by simpa using hstep 1
+  have f1 : sequence R u (N+x+T) = sequence R u (N+x) + (d x).val := by
+    simpa using affine (R:=R) (u:=u) (T:=T) (N:=N) (d:=d) hper haff x 1
+  have g1 : sequence R u (N+x+T+1) = sequence R u (N+x+1) + (d (x+1)).val := by
+    have h := affine (R:=R) (u:=u) (T:=T) (N:=N) (d:=d) hper haff (x+1) 1
+    simp only [one_mul] at h
+    rw [show N + (x+1) + T = N+x+T+1 by ring, show N + (x+1) = N+x+1 by ring] at h
+    exact h
+  refine ⟨hb, ?_⟩
+  have hsplit : (sequence R u (N+x) + (d x).val) / g
+      = sequence R u (N+x) / g + (d x).val / g :=
+    Nat.add_div_of_dvd_right hdvd0
+  rw [g1, f1, hsplit] at e1
+  omega
+
+/-- A slope can leave the positive values only at a reset. -/
+theorem reset_of_pos_to_zero {d : ℕ → Fin (6*T+1)}
+    (hu : 0 < u)
+    (hper : ∀ n, d (n+T) = d n)
+    (haff : ∀ n, sequence R u (N+n+T) = sequence R u (N+n) + (d n).val)
+    {x : ℕ}
+    (htri : (∃ g, ∀ k, (sequence R u (N+x+k*T)).gcd (N+x+k*T+2) = g) ∨
+      (0 < (d x).val ∧ (d (x+1)).val = 0 ∧
+        T * sequence R u (N+x) = (d x).val * (N+x+2)))
+    (hpos : 0 < (d x).val) (hz : (d (x+1)).val = 0) :
+    0 < (d x).val ∧ (d (x+1)).val = 0 ∧
+      T * sequence R u (N+x) = (d x).val * (N+x+2) := by
+  rcases htri with ⟨g, hg⟩ | h
+  · by_cases hg1 : g = 1
+    · have ha := (lane_add hper haff (by intro k; rw [hg k, hg1])).1
+      omega
+    · have hg2 : 2 ≤ g := by
+        have hp : 0 < (sequence R u (N+x+0*T)).gcd (N+x+0*T+2) := by
+          have := Nat.gcd_pos_of_pos_left (N+x+0*T+2) (positive hu R (N+x))
+          simpa using this
+        rw [hg 0] at hp
+        omega
+      have hd := lane_div_step hper haff hg2 hg
+      have hle : g ≤ (d x).val := Nat.le_of_dvd hpos hd.1
+      have : 0 < (d (x+1)).val := by
+        rw [hd.2]
+        exact Nat.div_pos hle (by omega)
+      omega
+  · exact h
+
+/-- Some slope is positive and some slope is zero, so some lane is a reset. -/
+theorem exists_reset {d : ℕ → Fin (6*T+1)}
+    (hT : 0 < T) (hu : 0 < u)
+    (hper : ∀ n, d (n+T) = d n)
+    (haff : ∀ n, sequence R u (N+n+T) = sequence R u (N+n) + (d n).val)
+    (htri : ∀ x, (∃ g, ∀ k, (sequence R u (N+x+k*T)).gcd (N+x+k*T+2) = g) ∨
+      (0 < (d x).val ∧ (d (x+1)).val = 0 ∧
+        T * sequence R u (N+x) = (d x).val * (N+x+2)))
+    (hzero : ∃ x, (d x).val = 0) (hhigh : ∃ x, T ≤ (d x).val) :
+    ∃ x, 0 < (d x).val ∧ (d (x+1)).val = 0 ∧
+      T * sequence R u (N+x) = (d x).val * (N+x+2) := by
+  classical
+  obtain ⟨x₀, hx₀⟩ := hzero
+  obtain ⟨y, hy⟩ := hhigh
+  -- a zero lane one period further
+  have hperd : ∀ m k : ℕ, (d (m + k*T)).val = (d m).val :=
+    d_period (d := fun m => (d m).val) (fun m => by rw [hper])
+  have hex : ∃ j, (d (y+j)).val = 0 := by
+    refine ⟨x₀ + (y/T + 1)*T - y, ?_⟩
+    have hmod : y = y % T + y / T * T := by
+      have h := Nat.mod_add_div y T
+      rw [Nat.mul_comm T (y / T)] at h
+      exact h.symm
+    have hlt : y < (y / T + 1) * T := by
+      have h1 : y % T < T := Nat.mod_lt y hT
+      have h3 : (y / T + 1) * T = y / T * T + T := by ring
+      omega
+    have hge : y ≤ x₀ + (y/T + 1)*T := by omega
+    have hy' : y + (x₀ + (y/T + 1)*T - y) = x₀ + (y/T + 1)*T := Nat.add_sub_of_le hge
+    rw [hy', hperd x₀ (y/T + 1)]
+    exact hx₀
+  set j := Nat.find hex with hjdef
+  have hj0 : (d (y+j)).val = 0 := by rw [hjdef]; exact Nat.find_spec hex
+  have hjpos : 0 < j := by
+    rcases Nat.eq_zero_or_pos j with h | h
+    · have h0 : (d y).val = 0 := by
+        have hh := hj0
+        rw [h] at hh
+        simpa using hh
+      omega
+    · exact h
+  have hjmin : ∀ i < j, (d (y+i)).val ≠ 0 := by
+    intro i hi hzero'
+    have h1 : Nat.find hex ≤ i := Nat.find_min' hex hzero'
+    have h2 : i < Nat.find hex := by rw [← hjdef]; exact hi
+    omega
+  refine ⟨y + (j - 1), reset_of_pos_to_zero hu hper haff (htri (y + (j - 1))) ?_ ?_⟩
+  · have h := hjmin (j - 1) (by omega)
+    omega
+  · have hidx : y + (j - 1) + 1 = y + j := by omega
+    rw [hidx]
+    exact hj0
+
 /-! ## The excursion argument -/
 
 /-- **No lane system in which every lane is an addition, a reset, or a division
@@ -500,6 +639,8 @@ def H1 : Prop :=
     (∀ n, sequence R u (N+n+T) = sequence R u (N+n) + (d n).val) →
     (∃ x, 0 < (d x).val ∧ ∃ g, 2 ≤ g ∧
       ∀ k, (sequence R u (N+x+k*T)).gcd (N+x+k*T+2) = g) →
+    (∃ x, 0 < (d x).val ∧ (d (x+1)).val = 0 ∧
+        T * sequence R u (N+x) = (d x).val * (N+x+2)) →
     (∀ x y, 0 < (d x).val → (d (x+1)).val = 0 →
         T * sequence R u (N+x) = (d x).val * (N+x+2) →
       0 < (d y).val → (d (y+1)).val = 0 →
@@ -521,7 +662,7 @@ def H2 : Prop :=
 
 theorem main : H1 → H2 → OMA.R_oeis_a262922_R1.H2 := by
   intro h1 h2 R u T N hR hu hT d hdata hzero
-  obtain ⟨hper, haff, hstep, hhigh⟩ := hdata
+  obtain ⟨hper, haff, hstep, r, hrT, hrr⟩ := hdata
   -- every lane is an addition, a reset, or a division of constant gcd
   by_cases hdp : ∃ x, 0 < (d x).val ∧ ∃ g, 2 ≤ g ∧
       ∀ k, (sequence R u (N+x+k*T)).gcd (N+x+k*T+2) = g
@@ -530,12 +671,12 @@ theorem main : H1 → H2 → OMA.R_oeis_a262922_R1.H2 := by
       (0 < (d y).val ∧ (d (y+1)).val = 0 ∧
         T * sequence R u (N+y) = (d y).val * (N+y+2))
     · exact h2 R u T N d hR hu hT hper haff hdp htwo
-    · refine h1 R u T N d hR hu hT hper haff hdp ?_
+    · refine h1 R u T N d hR hu hT hper haff hdp
+        (exists_reset hT hu hper haff (fun x => lane_trichotomy hper haff hu x) hzero ⟨r, hrr⟩) ?_
       intro x y hx1 hx2 hx3 hy1 hy2 hy3
       by_contra hne
       exact htwo ⟨x, y, hne, ⟨hx1, hx2, hx3⟩, ⟨hy1, hy2, hy3⟩⟩
-  · obtain ⟨r, _, hrr⟩ := hhigh
-    refine no_add_only hR hT hu hper haff hzero ⟨r, hrr⟩ ?_
+  · refine no_add_only hR hT hu hper haff hzero ⟨r, hrr⟩ ?_
     intro x
     rcases lane_trichotomy hper haff hu x with ⟨g, hg⟩ | hres
     · by_cases hg1 : g = 1
