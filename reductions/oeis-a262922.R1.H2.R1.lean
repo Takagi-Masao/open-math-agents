@@ -891,6 +891,83 @@ theorem odd_period_odd_R {R u T N : ℕ} {d : ℕ → Fin (6*T+1)}
     exact ⟨((T/dd : ℕ) : ℤ) * (w : ℤ), by rw [hw]; push_cast; ring⟩
   · exact hRo
 
+/-- If `2` divides the lane determinant `T*A - B*M`, then it divides the reduced
+determinant `W` of the exact criterion (`d` is the fixed divisor). -/
+theorem two_dvd_W_of_two_dvd_det {A B M T : ℕ} (hT : 0 < T) (hLe : B * M ≤ T * A)
+    (h2 : 2 ∣ T * A - B * M)
+    (hddodd : ¬ 2 ∣ (A.gcd M).gcd (B.gcd T)) :
+    (2:ℤ) ∣ ((T/((A.gcd M).gcd (B.gcd T)) : ℕ) : ℤ)
+          * ((A/((A.gcd M).gcd (B.gcd T)) : ℕ) : ℤ)
+        - ((B/((A.gcd M).gcd (B.gcd T)) : ℕ) : ℤ)
+          * ((M/((A.gcd M).gcd (B.gcd T)) : ℕ) : ℤ) := by
+  set dd := (A.gcd M).gcd (B.gcd T) with hdd
+  obtain ⟨hddA, hddM, hddB, hddT⟩ := dvd_of_fixed (A:=A) (B:=B) (M:=M) (T:=T)
+  have hT1 : T = dd * (T/dd) := by rw [Nat.mul_comm]; exact (Nat.div_mul_cancel hddT).symm
+  have hA1 : A = dd * (A/dd) := by rw [Nat.mul_comm]; exact (Nat.div_mul_cancel hddA).symm
+  have hB1 : B = dd * (B/dd) := by rw [Nat.mul_comm]; exact (Nat.div_mul_cancel hddB).symm
+  have hM1 : M = dd * (M/dd) := by rw [Nat.mul_comm]; exact (Nat.div_mul_cancel hddM).symm
+  have hTA : T * A = dd^2 * ((T/dd) * (A/dd)) := by
+    conv_lhs => rw [hT1, hA1]
+    ring
+  have hBM : B * M = dd^2 * ((B/dd) * (M/dd)) := by
+    conv_lhs => rw [hB1, hM1]
+    ring
+  have hddpos : 0 < dd := by
+    rw [hdd]
+    exact Nat.gcd_pos_of_pos_right _ (Nat.gcd_pos_of_pos_right _ hT)
+  have hsub : (B/dd) * (M/dd) ≤ (T/dd) * (A/dd) := by
+    have h : dd^2 * ((B/dd) * (M/dd)) ≤ dd^2 * ((T/dd) * (A/dd)) := by
+      rw [← hBM, ← hTA]; exact hLe
+    by_contra hlt
+    push Not at hlt
+    exact absurd h (Nat.not_le.mpr (Nat.mul_lt_mul_of_pos_left hlt (by positivity)))
+  have hX : 2 ∣ (T/dd) * (A/dd) - (B/dd) * (M/dd) := by
+    have h2' : 2 ∣ dd * (dd * ((T/dd) * (A/dd) - (B/dd) * (M/dd))) := by
+      have hEq : dd * (dd * ((T/dd) * (A/dd) - (B/dd) * (M/dd)))
+          = T * A - B * M := by
+        rw [hTA, hBM, ← Nat.mul_sub]; ring
+      rw [hEq]; exact h2
+    exact two_dvd_of_dvd_mul_odd hddodd (two_dvd_of_dvd_mul_odd hddodd h2')
+  have hWz : ((T/dd : ℕ) : ℤ) * ((A/dd : ℕ) : ℤ) - ((B/dd : ℕ) : ℤ) * ((M/dd : ℕ) : ℤ)
+      = (((T/dd) * (A/dd) - (B/dd) * (M/dd) : ℕ) : ℤ) := by
+    rw [Nat.cast_sub hsub, Nat.cast_mul, Nat.cast_mul]
+  rw [hWz]
+  exact_mod_cast hX
+
+/-- **Parity invariant.**  A lane with a constant gcd and an odd slope has an odd
+determinant `T*A - B*M`. -/
+theorem not_two_dvd_det_of_odd_slope {A B M T : ℕ} (hT : 0 < T) (hB : Odd B)
+    (hLe : B * M ≤ T * A)
+    (hconst : ∀ k, (A + k*B).gcd (M + k*T) = (A.gcd M).gcd (B.gcd T)) :
+    ¬ 2 ∣ T * A - B * M := by
+  intro h2
+  set dd := (A.gcd M).gcd (B.gcd T) with hdd
+  -- `d` and `B/d` are odd
+  have hddodd : ¬ 2 ∣ dd := by
+    intro hd
+    obtain ⟨hddA, _, hddB, _⟩ := dvd_of_fixed (A:=A) (B:=B) (M:=M) (T:=T)
+    have h2B : 2 ∣ B := hd.trans hddB
+    rw [← even_iff_two_dvd] at h2B
+    obtain ⟨s, hs⟩ := hB
+    obtain ⟨t, ht⟩ := h2B
+    omega
+  have h2W := two_dvd_W_of_two_dvd_det (A:=A) (B:=B) (M:=M) (T:=T) hT hLe h2 hddodd
+  have h2B : 2 ∣ B / dd := by
+    have h := prime_dvd_reduced_slope_of_const (A:=A) (B:=B) (M:=M) (T:=T) hT hconst
+      Nat.prime_two (by rw [← hdd]; exact h2W)
+    rwa [← hdd] at h
+  -- but B/dd is odd
+  obtain ⟨hddA, _, hddB, _⟩ := dvd_of_fixed (A:=A) (B:=B) (M:=M) (T:=T)
+  have hBdvdodd : ¬ 2 ∣ B / dd := by
+    intro hbd
+    have h : 2 ∣ dd * (B/dd) := dvd_mul_of_dvd_right hbd dd
+    rw [Nat.mul_comm dd (B/dd), Nat.div_mul_cancel hddB] at h
+    rw [← even_iff_two_dvd] at h
+    obtain ⟨s, hs⟩ := hB
+    obtain ⟨t, ht⟩ := h
+    omega
+  exact hBdvdodd h2B
+
 /-! ## The excursion argument -/
 
 /-- **No lane system in which every lane is an addition, a reset, or a division
