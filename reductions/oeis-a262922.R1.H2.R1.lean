@@ -61,6 +61,23 @@ Two further structural lemmas are proved and used:
   exist, some lane is a reset.  Hence the reset existence is *not* left to the
   hypotheses below (this also removes it from `H1`).
 
+## Division-free excursions force `R <= 3`
+
+`divide_free_excursion_R_le_three`: if `x₀` is a flat lane that adds, the lanes
+`x₀+1, ..., x₀+n-1` add as well (so the excursion has no division before its reset), and lane
+`x₀+n` is a reset, then `R <= 3`.  The value and slope at lane `x₀+j` are
+`c + j*m + j*R + j*(j-1)/2` and `j*T`; the reset at `j = n` gives `c + n*R = n*(n+1)/2`; the
+slope bound (`Fin (6*T+1)`) gives `n <= 6`; and `c >= 1` forces `R <= 3`.  Equivalently: for
+`R >= 4` **every excursion contains a division**.
+
+This is the sound half of the excursion accounting.  Note that it does *not* bound `R` in
+general: with `A_w = sum_j (1_{[j add]} + alpha_j)L_j` and `W_w = sum_{j add} L_j` the exact
+identity is `A_w = W_w + sum_j n_j` (with `alpha_j L_j = n_j`), so `R = 1 + (sum_j n_j - v)/W_w`
+and a word with one addition and many divisions has `W_w = 1` while `sum_j n_j` grows with the
+word length — the relaxed word problem is satisfiable for every `R`.  So the even-period leaves
+cannot be closed by word combinatorics alone; they need the *forced* divisor arithmetic
+(the divisor of a class is exactly `gcd(gcd(A,M), gcd(B,T))`, pinned by the state).
+
 ## Odd periods are impossible
 
 `odd_period_impossible` (kernel-checked) proves that an odd period cannot occur at all:
@@ -1282,6 +1299,128 @@ theorem odd_period_impossible {R u T N : ℕ} {d : ℕ → Fin (6*T+1)}
         hT hB₂odd (by omega) hconst₂
       exact hinv (by rw [hdet]; exact hE2even)
   · exact absurd hh hnotres1
+
+/-- `(i+1)*i = i*(i-1) + 2*i` (natural subtraction, valid also at `i = 0`). -/
+theorem succ_mul_self {i : ℕ} : (i+1)*i = i*(i-1) + 2*i := by
+  rcases Nat.eq_zero_or_pos i with h | h
+  · subst h; ring
+  · have hle : i ≤ i*i := by
+      have hh := Nat.mul_le_mul_left i h
+      rwa [Nat.mul_one] at hh
+    have h1 : (i+1)*i = i*i + i := by ring
+    have h2 : i*(i-1) = i*i - i := by rw [Nat.mul_sub i i 1, Nat.mul_one]
+    rw [h1, h2]
+    omega
+
+/-- **A division-free excursion forces `R <= 3`.**
+
+If `x₀` is a flat lane that adds, the lanes `x₀+1, ..., x₀+n-1` also add (the excursion has no
+division before its reset), and lane `x₀+n` is a reset, then `R <= 3`.  The value and the slope
+at lane `x₀+j` are `c + j*m + j*R + j*(j-1)/2` and `j*T`; the reset at `j = n` gives
+`c + n*R = n*(n+1)/2`; the slope bound `n*T <= 6*T` gives `n <= 6`, and `c >= 1` then forces
+`R <= 3`.  Equivalently: **for `R >= 4` every excursion contains a division**. -/
+theorem divide_free_excursion_R_le_three {R u T N : ℕ} {d : ℕ → Fin (6*T+1)}
+    (hT : 0 < T) (hu : 0 < u)
+    (hper : ∀ n, d (n+T) = d n)
+    (haff : ∀ n, sequence R u (N+n+T) = sequence R u (N+n) + (d n).val)
+    {x₀ n : ℕ} (hn : 1 ≤ n)
+    (hzero : (d x₀).val = 0)
+    (hadd₀ : ∀ k, (sequence R u (N+x₀+k*T)).gcd (N+x₀+k*T+2) = 1)
+    (hadds : ∀ i, 1 ≤ i → i < n → ∀ k,
+      (sequence R u (N+(x₀+i)+k*T)).gcd (N+(x₀+i)+k*T+2) = 1)
+    (hreset : T * sequence R u (N+x₀+n) = (d (x₀+n)).val * (N+x₀+n+2)) :
+    R ≤ 3 := by
+  classical
+  set c := sequence R u (N+x₀) with hc
+  set m := N + x₀ + 2 with hm
+  have hg : ∀ i, i < n → ∀ k,
+      (sequence R u (N+(x₀+i)+k*T)).gcd (N+(x₀+i)+k*T+2) = 1 := by
+    intro i hi k
+    rcases Nat.eq_zero_or_pos i with h | h
+    · subst h; simpa using hadd₀ k
+    · exact hadds i h hi k
+  -- the slope at lane `x₀+j` is `j*T`
+  have hB : ∀ j ≤ n, (d (x₀+j)).val = j*T := by
+    intro j hj
+    induction j with
+    | zero => simpa using hzero
+    | succ i ih =>
+      have h1 := (lane_add (d:=d) hper haff (hg i (by omega))).1
+      have e : x₀ + i + 1 = x₀ + (i+1) := by omega
+      rw [e] at h1
+      rw [ih (by omega)] at h1
+      rw [h1]; ring
+  -- the value at lane `x₀+j`, doubled
+  have hA : ∀ j ≤ n, 2 * sequence R u (N+x₀+j)
+      = 2*c + 2*(j*m) + j*(j-1) + 2*(j*R) := by
+    intro j hj
+    induction j with
+    | zero => simp [hc]
+    | succ i ih =>
+      have h1 := (lane_add (d:=d) hper haff (hg i (by omega))).2
+      have e1 : N + (x₀+i) + 1 = N + x₀ + (i+1) := by omega
+      have e2 : N + (x₀+i) = N + x₀ + i := by omega
+      have e3 : N + x₀ + i + 2 = m + i := by rw [hm]; omega
+      rw [e1, e2, e3] at h1
+      have h1' : 2 * sequence R u (N + x₀ + (i+1))
+          = 2 * sequence R u (N + x₀ + i) + 2 * (m + i) + 2 * R := by
+        rw [h1]; ring
+      rw [ih (by omega)] at h1'
+      rw [h1']
+      simp only [Nat.add_sub_cancel]
+      rw [succ_mul_self]
+      ring
+  -- the reset equation
+  have hRn : sequence R u (N+x₀+n) = n * (m + n) := by
+    have h := hreset
+    rw [hB n le_rfl] at h
+    have hidx : N + x₀ + n + 2 = m + n := by rw [hm]; omega
+    rw [hidx] at h
+    have h2 : T * sequence R u (N+x₀+n) = T * (n * (m+n)) := by
+      rw [h]; ring
+    exact Nat.eq_of_mul_eq_mul_left hT h2
+  -- `2*(c + n*R) = n*(n+1)`
+  have hEq : 2*(c + n*R) = n*(n+1) := by
+    have hAn := hA n le_rfl
+    rw [hRn] at hAn
+    have h2 : 2*(n*(m+n)) = 2*(n*m) + 2*(n*n) := by ring
+    have hk : 2*(n*n) = 2*c + n*(n-1) + 2*(n*R) := by
+      rw [h2] at hAn
+      omega
+    have hA1 : 2*(c + n*R) + n*(n-1) = 2*(n*n) := by
+      rw [hk]; ring
+    have hA2 : n*(n+1) + n*(n-1) = 2*(n*n) := by
+      rcases Nat.eq_zero_or_pos n with h | h
+      · subst h; ring
+      · have hle : n ≤ n*n := by
+          have hh := Nat.mul_le_mul_left n h
+          rwa [Nat.mul_one] at hh
+        have h1 : n*(n+1) = n*n + n := by ring
+        have h2 : n*(n-1) = n*n - n := by rw [Nat.mul_sub n n 1, Nat.mul_one]
+        rw [h1, h2]
+        omega
+    exact Nat.add_right_cancel (hA1.trans hA2.symm)
+  -- the slope bound
+  have hn6 : n ≤ 6 := by
+    have hb := Nat.le_of_lt_succ (d (x₀+n)).isLt
+    rw [hB n le_rfl] at hb
+    exact Nat.le_of_mul_le_mul_right (by omega) hT
+  -- the value is positive
+  have hc1 : 1 ≤ c := by
+    rw [hc]; exact positive hu R (N+x₀)
+  -- conclude
+  have hEqD : 2*c + 2*(n*R) = n*(n+1) := by
+    have h := hEq
+    rw [Nat.mul_add] at h
+    exact h
+  have h1 : 2 * (n*R) ≤ n*(n+1) := by
+    rw [← hEqD]; omega
+  have h2 : 2*R ≤ n+1 := by
+    have h3 : n * (2*R) ≤ n*(n+1) := by
+      calc n * (2*R) = 2*(n*R) := by ring
+        _ ≤ n*(n+1) := h1
+    exact Nat.le_of_mul_le_mul_left h3 (by omega)
+  omega
 
 /-! ## The excursion argument -/
 
