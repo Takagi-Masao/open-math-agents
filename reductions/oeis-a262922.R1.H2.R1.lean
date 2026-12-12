@@ -455,6 +455,14 @@ cancel.  Conversely a prime of `W` dividing both reduced terms at some `k`
 makes the reduced gcd exceed `1`.  No hypothesis on `W` is needed: the `W = 0`
 case is the proportional lane, and the criterion correctly reports "not
 constant" there.
+
+`exists_common_zero_of_prime_dvd` is the finite-field step of the contrapositive
+(given `p | W` and `p ∤ B/d`, choose `k = -(A/d)/(B/d) mod p`), and the
+corollary `prime_dvd_reduced_slope_of_const` is the **practical form**: if a
+prime `p | W` does *not* divide the reduced slope `B/d`, the class gcd is not
+constant.  This is the tool for the next step (a non-constant class kills the
+lane, hence the tail), and it replaces the window-of-`k` test used by every
+earlier search with a check of the primes of one integer.
 -/
 
 /-! The exact fixed-divisor criterion for a lane (A262922, H2-EXACT Theorem 1). -/
@@ -592,6 +600,81 @@ theorem gcd_const_iff {A B M T : ℕ} (hT : 0 < T) :
       have hy : p ∣ (M/d + k*(T/d)) := hpdvd.trans (Nat.gcd_dvd_right _ _)
       exact hcrit p hp (key p k hx hy) ⟨k, hx, hy⟩
     rw [hq, Nat.mul_one]
+
+/-- If a prime `p` divides `W = (T/d)*(A/d) - (B/d)*(M/d)` but not `B/d`, then
+the two reduced progressions share a zero modulo `p`. -/
+theorem exists_common_zero_of_prime_dvd {A B M T : ℕ} {d : ℕ}
+    {p : ℕ} (hp : p.Prime)
+    (hy : ¬ p ∣ B/d)
+    (hpW : (p : ℤ) ∣ ((T/d : ℕ) : ℤ) * ((A/d : ℕ) : ℤ) - ((B/d : ℕ) : ℤ) * ((M/d : ℕ) : ℤ)) :
+    ∃ k : ℕ, p ∣ (A/d + k*(B/d)) ∧ p ∣ (M/d + k*(T/d)) := by
+  haveI : Fact p.Prime := ⟨hp⟩
+  haveI : NeZero p := ⟨hp.ne_zero⟩
+  -- vanishing of W in ZMod p
+  have hW0 : ((T/d : ℕ) : ZMod p) * ((A/d : ℕ) : ZMod p)
+      - ((B/d : ℕ) : ZMod p) * ((M/d : ℕ) : ZMod p) = 0 := by
+    have h := (ZMod.intCast_zmod_eq_zero_iff_dvd ((((T/d : ℕ) : ℤ) * ((A/d : ℕ) : ℤ)
+      - ((B/d : ℕ) : ℤ) * ((M/d : ℕ) : ℤ))) p).mpr hpW
+    rw [Int.cast_sub, Int.cast_mul, Int.cast_mul, Int.cast_natCast, Int.cast_natCast,
+      Int.cast_natCast, Int.cast_natCast] at h
+    exact h
+  -- the reduced slope is a unit
+  have hyne : ((B/d : ℕ) : ZMod p) ≠ 0 := by
+    intro hz
+    apply hy
+    have h1 : (((B/d : ℕ) : ℤ) : ZMod p) = 0 := by rw [Int.cast_natCast]; exact hz
+    have h2 : (p : ℤ) ∣ ((B/d : ℕ) : ℤ) := (ZMod.intCast_zmod_eq_zero_iff_dvd _ p).mp h1
+    exact_mod_cast h2
+  -- k := -x/y
+  set kk : ZMod p := -(((A/d : ℕ) : ZMod p)) * (((B/d : ℕ) : ZMod p))⁻¹ with hkk
+  have hx : ((A/d : ℕ) : ZMod p) + kk * ((B/d : ℕ) : ZMod p) = 0 := by
+    have hy' : ((B/d : ℕ) : ZMod p) * (((B/d : ℕ) : ZMod p))⁻¹ = 1 :=
+      mul_inv_cancel₀ hyne
+    rw [hkk]
+    linear_combination (-(((A/d : ℕ) : ZMod p))) * hy'
+  have hu : ((M/d : ℕ) : ZMod p) + kk * ((T/d : ℕ) : ZMod p) = 0 := by
+    have hdet : ((T/d : ℕ) : ZMod p) * ((A/d : ℕ) : ZMod p)
+        = ((B/d : ℕ) : ZMod p) * ((M/d : ℕ) : ZMod p) := by linear_combination hW0
+    have hy' : ((B/d : ℕ) : ZMod p) * (((B/d : ℕ) : ZMod p))⁻¹ = 1 :=
+      mul_inv_cancel₀ hyne
+    rw [hkk]
+    linear_combination (-(((B/d : ℕ) : ZMod p))⁻¹) * hdet + (-(((M/d : ℕ) : ZMod p))) * hy'
+  refine ⟨kk.val, ?_, ?_⟩
+  · have hk : ((kk.val : ℕ) : ZMod p) = kk := ZMod.natCast_zmod_val kk
+    have h : (((A/d + kk.val*(B/d) : ℕ) : ℤ) : ZMod p) = 0 := by
+      rw [Int.cast_natCast]
+      push_cast
+      rw [hk]
+      exact hx
+    have h2 : (p : ℤ) ∣ ((A/d + kk.val*(B/d) : ℕ) : ℤ) :=
+      (ZMod.intCast_zmod_eq_zero_iff_dvd _ p).mp h
+    exact_mod_cast h2
+  · have hk : ((kk.val : ℕ) : ZMod p) = kk := ZMod.natCast_zmod_val kk
+    have h : (((M/d + kk.val*(T/d) : ℕ) : ℤ) : ZMod p) = 0 := by
+      rw [Int.cast_natCast]
+      push_cast
+      rw [hk]
+      exact hu
+    have h2 : (p : ℤ) ∣ ((M/d + kk.val*(T/d) : ℕ) : ℤ) :=
+      (ZMod.intCast_zmod_eq_zero_iff_dvd _ p).mp h
+    exact_mod_cast h2
+
+/-- **Corollary of the criterion.**  A constant class gcd forces every prime of
+`W` to divide the reduced slope `B/d`.  Contrapositively: a prime `p | W` with
+`p ∤ B/d` witnesses that the class gcd is *not* constant (this is the form in
+which the criterion is used to kill a lane). -/
+theorem prime_dvd_reduced_slope_of_const {A B M T : ℕ} (hT : 0 < T)
+    (hconst : ∀ k, (A + k*B).gcd (M + k*T) = (A.gcd M).gcd (B.gcd T))
+    {p : ℕ} (hp : p.Prime)
+    (hpW : (p : ℤ) ∣ ((T/((A.gcd M).gcd (B.gcd T)) : ℕ) : ℤ)
+            * ((A/((A.gcd M).gcd (B.gcd T)) : ℕ) : ℤ)
+          - ((B/((A.gcd M).gcd (B.gcd T)) : ℕ) : ℤ)
+            * ((M/((A.gcd M).gcd (B.gcd T)) : ℕ) : ℤ)) :
+    p ∣ B / ((A.gcd M).gcd (B.gcd T)) := by
+  by_contra hy
+  obtain ⟨k, hx, hky⟩ := exists_common_zero_of_prime_dvd (d := (A.gcd M).gcd (B.gcd T)) hp hy hpW
+  exact ((gcd_const_iff hT).mp hconst p hp hpW) ⟨k, hx, hky⟩
+
 
 /-! ## The excursion argument -/
 
